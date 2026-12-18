@@ -1,9 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Stage } from '@/scene/Stage';
 import { LabelLayer } from '@/scene/labels';
 import { useLab, useFrame, parseHash } from '@/store/lab';
 import { VIEWS } from '@/views';
-import { Dock, Drawer, Narrator, Sidebar, StageBoundary, StageOverlay, StubView, TopBar } from '@/components/Shell';
+import { Dock, Drawer, PreemptControl, Sidebar, StageBoundary, StageOverlay, StepHeader, StubView, TopBar } from '@/components/Shell';
+import { ConceptView, KernelLog } from '@/components/learn/ConceptView';
+import { Primer } from '@/components/learn/Primer';
+import { Tabs } from '@/components/learn/Tabs';
 import { MetricStrip } from '@/components/telemetry/common';
 
 function usePlayback() {
@@ -22,12 +26,12 @@ function useKeyboard() {
       const el = t as HTMLElement | null;
       if (!el) return false;
       const tag = el.tagName;
-      return tag === 'INPUT' && (el as HTMLInputElement).type !== 'range' ? true : tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable || el.getAttribute('role') === 'listbox';
+      return tag === 'INPUT' && (el as HTMLInputElement).type !== 'range' ? true : tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable || ['listbox', 'tab'].includes(el.getAttribute('role') ?? '');
     };
     const down = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isField(e.target)) return;
       const st = useLab.getState();
-      if (!st.algoId) return;
+      if (!st.algoId || st.primerOpen) return;
       const stop = () => { e.preventDefault(); e.stopPropagation(); };
       switch (e.key) {
         case ' ': stop(); st.togglePlay(); break;
@@ -42,7 +46,7 @@ function useKeyboard() {
     };
     // Space on a focused button would otherwise also "click" it on key-up.
     const up = (e: KeyboardEvent) => {
-      if (e.key === ' ' && !isField(e.target) && useLab.getState().algoId) { e.preventDefault(); e.stopPropagation(); }
+      if (e.key === ' ' && !isField(e.target) && useLab.getState().algoId && !useLab.getState().primerOpen) { e.preventDefault(); e.stopPropagation(); }
     };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
@@ -86,14 +90,23 @@ function TelemetryPanel() {
   const params = useLab((s) => s.params[algoId]);
   const presentation = useLab((s) => s.presentation);
   const setParams = useLab((s) => s.setParams);
+  const [tab, setTab] = useState<'concept' | 'data'>('concept');
   if (!frame) return null;
   const Panel = VIEWS[algoId].Panel;
   return (
-    <aside aria-label="Telemetry and narrator" className="flex min-h-0 min-w-0 flex-col gap-2 border-l border-line bg-obsidian p-2.5">
-      <Narrator />
-      <div className="scroll-y -mr-1 flex min-h-0 flex-1 flex-col gap-2 pr-1">
-        <MetricStrip metrics={frame.metrics} />
-        <Panel frame={frame} frames={frames} index={index} params={params} setParams={setParams} presentation={presentation} />
+    <aside aria-label="Lesson and telemetry" className="flex min-h-0 min-w-0 flex-col gap-2.5 border-l border-line bg-panel p-3">
+      <StepHeader />
+      <Tabs idBase="lesson" label="Explanation view" value={tab} onChange={setTab} items={[{ value: 'concept', label: 'Concept & Intuition' }, { value: 'data', label: 'Matrices & Kernel Log' }]} />
+      <div role="tabpanel" id="lesson-panel" aria-labelledby={`lesson-tab-${tab}`} className="scroll-y relative -mr-1.5 min-h-0 flex-1 pr-1.5">
+        {tab === 'concept' ? (
+          <ConceptView />
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            <MetricStrip metrics={frame.metrics} />
+            <Panel frame={frame} frames={frames} index={index} params={params} setParams={setParams} presentation={presentation} />
+            <KernelLog frames={frames} index={index} />
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -107,6 +120,7 @@ export default function App() {
   const presentation = useLab((s) => s.presentation);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex h-full w-full bg-obsidian" data-presentation={presentation}>
       {!presentation && <Sidebar />}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -117,6 +131,7 @@ export default function App() {
               <StageArea />
               <LabelLayer />
               <StageOverlay />
+              <PreemptControl />
               <Drawer />
               <Dock />
             </section>
@@ -126,6 +141,8 @@ export default function App() {
           <main className="min-h-0 flex-1"><StubView /></main>
         )}
       </div>
+      <Primer />
     </div>
+    </MotionConfig>
   );
 }

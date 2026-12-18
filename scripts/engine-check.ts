@@ -6,6 +6,7 @@ import { buildRagFrames, RAG_PRESETS } from '../src/engine/rag';
 import { buildDetectionFrames, DETECTION_PRESETS } from '../src/engine/detection';
 import { buildBankerFrames, BANKER_PRESETS } from '../src/engine/banker';
 import { buildSyscallFrames } from '../src/engine/syscall';
+import { choosePreemption, preemptedVictim, withPreemption, withoutPreemption } from '../src/learn/preempt';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -119,6 +120,19 @@ for (const pr of BUFFER_PRESETS) {
 {
   const fr = buildSyscallFrames({ scenario: 'read' });
   eq('Syscall: mode bit toggles 1→0→1', fr.some((f) => f.state.modeBit === 0) && fr[0]!.state.modeBit === 1 && fr[fr.length - 1]!.state.modeBit === 1, true);
+}
+
+// ---- Preemption recovery (UI helper over the unchanged RAG engine) -------
+{
+  const base = RAG_PRESETS[0]!.params;
+  const dead = buildRagFrames(base);
+  const victim = choosePreemption(dead[dead.length - 1]!.state)!;
+  eq('Preemption: victim is P4 holding R4', victim, { p: 'P4', r: 'R4' });
+  const healed = withPreemption(base, victim);
+  const after = buildRagFrames(healed);
+  eq('Preemption: circular wait resolved', after[after.length - 1]!.state.status, 'safe');
+  eq('Preemption: victim is recorded', preemptedVictim(healed), 'P4');
+  eq('Preemption: can be undone', withoutPreemption(healed).ops, base.ops);
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll engine checks passed');

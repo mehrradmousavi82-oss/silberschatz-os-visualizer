@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ALGOS, MODULES, moduleOf } from '@/engine/registry';
 import type { ModuleId } from '@/engine/types';
 import { useLab, useFrame, type Speed } from '@/store/lab';
+import type { RagParams, RagState } from '@/engine/rag';
+import { choosePreemption, preemptedVictim, withPreemption, withoutPreemption } from '@/learn/preempt';
 import { signalColor, signalLabel } from '@/theme';
 import { VIEWS } from '@/views';
 import { Icon, Segmented, Select, SignalDot } from './ui';
@@ -81,6 +83,11 @@ export function TopBar() {
       )}
       <div className="ml-auto flex items-center gap-2">
         {algo && (
+          <button className="btn" aria-haspopup="dialog" onClick={() => useLab.getState().setPrimer(true)} title="How it works">
+            <Icon name="help" size={15} /> <span className="@max-[1220px]:sr-only">How it works</span>
+          </button>
+        )}
+        {algo && (
           <Segmented
             label="Camera view" value={camera} onChange={setCamera}
             options={[
@@ -99,38 +106,25 @@ export function TopBar() {
   );
 }
 
-/* ------------------------------ narrator ------------------------------ */
-export function Narrator() {
+/* ------------------------------ step header ------------------------------ */
+/** Where we are, in one glance. The explanation itself lives in the tabs below. */
+export function StepHeader() {
   const { frame, frames, index } = useFrame();
-  const algoId = useLab((s) => s.algoId);
   const presentation = useLab((s) => s.presentation);
-  if (!frame || !algoId) return null;
+  if (!frame) return null;
   const col = signalColor(frame.signal);
-  const algo = ALGOS[algoId];
   return (
-    <section aria-live="polite" aria-label="Conceptual narrator" className="panel micro-grid relative shrink-0 overflow-hidden" style={{ borderColor: `${col}40` }}>
-      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: col }} />
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-1.5">
-        <div className="flex items-center gap-2 text-[11.5px] text-ink-3">
+    <header className="shrink-0 px-0.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="num text-[11.5px] text-ink-3">Step {index + 1} of {frames.length} · t = {frame.clockTick}</span>
+        {/* status badge: dot plus soft tint, after 21st.dev's Status component (@diceui) */}
+        <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium" style={{ color: col, borderColor: `${col}55`, background: `${col}14` }}>
           <SignalDot signal={frame.signal} />
-          <span className="num">STEP {String(index + 1).padStart(2, '0')} / {String(frames.length).padStart(2, '0')}</span>
-          <span className="num">· t = {frame.clockTick}</span>
-        </div>
-        <span className="num text-[10.5px] tracking-wide" style={{ color: col }}>{signalLabel[frame.signal]}</span>
+          {signalLabel[frame.signal]}
+        </span>
       </div>
-      <div className={`scroll-y max-h-[34vh] px-4 py-3 ${presentation ? 'max-h-[52vh]' : ''}`}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={`${algoId}-${index}`} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-            <h2 className="font-display font-semibold leading-snug text-ink" style={{ fontSize: presentation ? 21 : 15.5 }}>{frame.title}</h2>
-            <p className="mt-1.5 text-ink-2" style={{ fontSize: presentation ? 17 : 13.2, lineHeight: presentation ? 1.62 : 1.6 }}>{frame.narration}</p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-line px-4 py-1 text-[10.5px] text-ink-3">
-        <span>Operating System Concepts · {algo.chapter}</span>
-        <span className="num">{algo.label}</span>
-      </div>
-    </section>
+      <h2 className="mt-1 font-display font-semibold leading-snug text-ink [text-wrap:balance]" style={{ fontSize: presentation ? 21 : 16 }}>{frame.title}</h2>
+    </header>
   );
 }
 
@@ -160,6 +154,31 @@ export function StageOverlay() {
         ))}
       </ul>
     </>
+  );
+}
+
+/* ------------------------------ deadlock recovery ------------------------------ */
+/** On-stage lever for the resource-allocation graph: break one hold and watch the ring open. */
+export function PreemptControl() {
+  const algoId = useLab((s) => s.algoId);
+  const params = useLab((s) => (s.algoId === 'rag' ? (s.params.rag as RagParams) : null));
+  const setParams = useLab((s) => s.setParams);
+  const { frame } = useFrame();
+  if (algoId !== 'rag' || !params || !frame) return null;
+  const preempted = preemptedVictim(params) !== null;
+  const victim = !preempted && (frame.state as RagState).status === 'deadlock' ? choosePreemption(frame.state as RagState) : null;
+  if (!preempted && !victim) return null;
+  return (
+    <div data-hud-obstacle className="absolute bottom-[84px] left-1/2 z-30 w-max max-w-[calc(100%-16px)] -translate-x-1/2 @max-[560px]:bottom-[104px] @max-[560px]:left-auto @max-[560px]:right-2 @max-[560px]:translate-x-0">
+      <button
+        type="button"
+        className={`btn !h-10 !px-4 !text-[13px] @max-[560px]:!h-8 @max-[560px]:!px-2.5 @max-[560px]:!text-[11.5px] shadow-[0_10px_30px_rgba(0,0,0,0.5)] ${victim ? '!border-fault/70 !bg-[#2a0f18] !text-[#ffe1e6] hover:!bg-[#3a1220]' : '!bg-panel-2'}`}
+        onClick={() => setParams(victim ? withPreemption(params, victim) : withoutPreemption(params), { jumpToEnd: true })}
+      >
+        <span className="@max-[560px]:hidden">{victim ? 'Simulate preemption (break deadlock)' : 'Restore the deadlock'}</span>
+        <span className="hidden @max-[560px]:inline">{victim ? 'Break deadlock' : 'Restore'}</span>
+      </button>
+    </div>
   );
 }
 

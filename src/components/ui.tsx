@@ -6,7 +6,7 @@ import { signalColor } from '@/theme';
 /* ---------------------------- icons ---------------------------- */
 type IconName =
   | 'play' | 'pause' | 'prev' | 'next' | 'first' | 'last' | 'sliders' | 'cube' | 'grid' | 'present'
-  | 'chev' | 'cpu' | 'lock' | 'alert' | 'layers' | 'disk' | 'memory' | 'close' | 'plus' | 'trash' | 'check';
+  | 'chev' | 'cpu' | 'lock' | 'alert' | 'layers' | 'disk' | 'memory' | 'close' | 'plus' | 'trash' | 'check' | 'help';
 
 const PATHS: Record<IconName, ReactNode> = {
   play: <path d="M6 4.5v11l9-5.5-9-5.5z" fill="currentColor" stroke="none" />,
@@ -30,6 +30,7 @@ const PATHS: Record<IconName, ReactNode> = {
   plus: <path d="M10 4.5v11M4.5 10h11" />,
   trash: <path d="M4.5 6h11M8 6V4h4v2M6 6l.7 10h6.6L14 6" />,
   check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,
+  help: <><circle cx="10" cy="10" r="7.5" /><path d="M7.8 7.8a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.6M10 14.2v.1" /></>,
 };
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
@@ -216,7 +217,7 @@ export function Section({ title, right, children, className = '' }: { title: str
         <h3 className="font-display text-[12px] font-medium tracking-wide text-ink-2">{title}</h3>
         {right}
       </header>
-      <div className="overflow-x-auto p-2.5">{children}</div>
+      <div className="overflow-x-auto p-3">{children}</div>
     </section>
   );
 }

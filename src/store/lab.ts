@@ -16,6 +16,8 @@ interface LabState {
   camera: CameraMode;
   presentation: boolean;
   drawerOpen: boolean;
+  /** The "How it works" slide-over. */
+  primerOpen: boolean;
   presetId: Record<string, string>;
   /** Bumps whenever frames are rebuilt, so scenes can reset transient animation. */
   rev: number;
@@ -32,6 +34,7 @@ interface LabState {
   setCamera: (c: CameraMode) => void;
   togglePresentation: () => void;
   setDrawer: (o: boolean) => void;
+  setPrimer: (o: boolean) => void;
 }
 
 const build = (algo: AlgoId, params: unknown): SimulationFrame[] => {
@@ -71,6 +74,7 @@ export const useLab = create<LabState>((set, get) => ({
   camera: 'iso',
   presentation: false,
   drawerOpen: false,
+  primerOpen: false,
   presetId: {},
   rev: 0,
 
@@ -139,6 +143,7 @@ export const useLab = create<LabState>((set, get) => ({
   setCamera: (camera) => set({ camera }),
   togglePresentation: () => set((s) => ({ presentation: !s.presentation, drawerOpen: false })),
   setDrawer: (drawerOpen) => set({ drawerOpen }),
+  setPrimer: (primerOpen) => set(primerOpen ? { primerOpen, playing: false } : { primerOpen }),
 }));
 
 export const useFrame = () => {
