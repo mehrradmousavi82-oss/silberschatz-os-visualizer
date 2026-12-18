@@ -1,67 +1,131 @@
-import { useMemo } from 'react';
-import { Line } from '@react-three/drei';
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Edges } from '@react-three/drei';
+import * as THREE from 'three';
 import { C } from '@/theme';
 import type { RagState } from '@/engine/rag';
 import type { DetectionState } from '@/engine/detection';
 import type { BankerState } from '@/engine/banker';
-import { Bar, Beam, Core, GlowMaterial, HwBlock, Move, Slab, Tag } from './kit';
+import { Anodized, Bar, Conduit, Core, Glass, GlowMaterial, M, Move, Orb, Slab, Tag } from './kit';
 import type { SceneDef, SceneProps } from './types';
 import type { Vec3 } from '@/engine/types';
 
 /* ------------------------------------------------------------------ */
-/*  Resource-allocation graph                                           */
+/*  Resource-allocation graph: tokens in sockets, conduits, interlock    */
 /* ------------------------------------------------------------------ */
+
+/** Crimson machinery that closes around the processes and resources of a circular wait. */
+function InterlockRing({ nodes }: { nodes: Vec3[] }) {
+  const ref = useRef<THREE.Group>(null);
+  const cx = nodes.reduce((a, p) => a + p[0], 0) / nodes.length;
+  const cz = nodes.reduce((a, p) => a + p[2], 0) / nodes.length;
+  const radius = Math.max(...nodes.map((p) => Math.hypot(p[0] - cx, p[2] - cz))) + 0.75;
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const k = THREE.MathUtils.damp(g.scale.x, 1, 4, Math.min(dt, 0.05));
+    g.scale.set(k, 1, k);
+  });
+  const seg = (Math.PI * 2) / 8;
+  return (
+    <group ref={ref} position={[cx, 0.12, cz]} scale={[1.35, 1, 1.35]}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <group key={i} rotation={[0, i * seg, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[radius, 0.11, 10, 24, seg * 0.82]} />
+            <Anodized signal={C.fault} intensity={0.25} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.11, 0]}>
+            <torusGeometry args={[radius, 0.028, 6, 24, seg * 0.82]} />
+            <GlowMaterial color={C.fault} />
+          </mesh>
+          <mesh position={[radius, 0.03, 0]}>
+            <boxGeometry args={[0.34, 0.3, 0.16]} />
+            <Anodized />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Resource: machined plinth with a glass socket that holds its free tokens. */
+function Socket({ position, id, instances, used, inCycle }: { position: Vec3; id: string; instances: number; used: number; inCycle: boolean }) {
+  const lamp = inCycle ? C.fault : used > 0 ? C.ok : M.hairline;
+  const radius = 0.62 + Math.max(0, instances - 1) * 0.16;
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.2, 0]} castShadow>
+        <cylinderGeometry args={[radius, radius + 0.14, 0.4, 6]} />
+        <Anodized />
+        <Edges color={M.hairline} threshold={25} />
+      </mesh>
+      <mesh position={[0, 0.41, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[radius * 0.68, radius * 0.76, 48]} />
+        <GlowMaterial color={lamp} />
+      </mesh>
+      <mesh position={[0, 0.4, 0]}>
+        <sphereGeometry args={[radius * 0.66, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <Glass roughness={0.04} thickness={0.2} />
+      </mesh>
+      <Tag position={[0, 0, 0]} offset={[0, 1.6, 0]} tone={inCycle ? 'fault' : used > 0 ? 'ok' : undefined}>
+        {id} <span style={{ color: '#94a3b8' }}>{instances - used} of {instances} free</span>
+      </Tag>
+    </group>
+  );
+}
+
 function RagScene({ frame }: SceneProps<RagState>) {
   const s = frame.state;
   const dead = s.status === 'deadlock';
   const cycle = new Set(s.cycle);
   const cycleEdges = new Set(s.cycleEdges);
   const suspect = new Set(s.suspect);
-  const loop = useMemo(() => {
-    if (!dead || s.cycle.length < 2) return null;
-    const pts = s.cycle.map((id) => s.layout[id]).filter(Boolean).map((p) => [p![0], 0.06, p![2]] as Vec3);
-    pts.push(pts[0]!);
-    return pts;
-  }, [dead, s.cycle, s.layout]);
 
   const pendingBy = (pid: string) => s.edges.some((e) => e.kind === 'request' && e.from === pid);
   const holdsBy = (pid: string) => s.edges.some((e) => e.kind === 'alloc' && e.to === pid);
+  const held = new Map<string, number>();
+  const ringNodes = s.cycle.map((id) => s.layout[id]).filter(Boolean) as Vec3[];
 
   return (
     <group>
-      <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.35, 2.4, 96]} />
-        <GlowMaterial color="#2a3346" />
-      </mesh>
-      <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[5.0, 5.05, 96]} />
-        <GlowMaterial color="#1f2736" />
-      </mesh>
-      {loop && <Line points={loop} color={C.fault} lineWidth={5} transparent opacity={0.45} />}
-      {dead && (
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[2.4, 64]} />
-          <GlowMaterial color={C.fault} opacity={0.07} />
-        </mesh>
-      )}
+      {dead && ringNodes.length > 1 && <InterlockRing nodes={ringNodes} />}
       {s.processes.map((id) => {
         const pos = s.layout[id]!;
-        const inCycle = cycle.has(id);
-        const signal = inCycle || s.deadlocked.includes(id) ? C.fault : pendingBy(id) ? C.wait : holdsBy(id) ? C.run : C.dim;
-        const tone = inCycle || s.deadlocked.includes(id) ? 'fault' : pendingBy(id) ? 'wait' : holdsBy(id) ? 'run' : undefined;
+        const stuck = cycle.has(id) || s.deadlocked.includes(id);
+        const signal = stuck ? C.fault : pendingBy(id) ? C.wait : holdsBy(id) ? C.run : C.dim;
+        const tone = stuck ? 'fault' : pendingBy(id) ? 'wait' : holdsBy(id) ? 'run' : undefined;
         return (
-          <Core key={id} position={pos} sides={8} radius={0.62} height={0.6} signal={signal} tone={tone} label={id}
-            sub={suspect.has(id) ? 'cycle?' : pendingBy(id) ? 'blocked' : ''} ghost={!holdsBy(id) && !pendingBy(id)} labelOffset={[0, 1.3, 0]} />
+          <Core key={id} position={pos} sides={8} radius={0.66} height={0.55} signal={signal} tone={tone} label={id}
+            sub={suspect.has(id) ? 'in a cycle' : pendingBy(id) ? 'blocked' : holdsBy(id) ? 'running' : 'idle'}
+            ghost={!holdsBy(id) && !pendingBy(id)} labelOffset={[0, 2.05, 0]} />
         );
       })}
       {s.resources.map((r, j) => {
         const pos = s.layout[r.id]!;
-        const used = s.allocation.reduce((a, row) => a + row[j]!, 0);
+        const holders = s.processes.flatMap((pid, i) => Array.from({ length: s.allocation[i]![j]! }, () => pid));
         const inCycle = cycle.has(r.id);
-        const signal = inCycle ? C.fault : used > 0 ? C.ok : C.dim;
+        const tokens = Array.from({ length: r.instances }, (_, k) => {
+          const owner = holders[k];
+          if (!owner) {
+            const free = r.instances - holders.length;
+            const f = k - holders.length;
+            return { to: [pos[0] + (f - (free - 1) / 2) * 0.34, 0.6, pos[2]] as Vec3, color: M.steel as string, lit: false };
+          }
+          const at = s.layout[owner]!;
+          const n = held.get(owner) ?? 0;
+          held.set(owner, n + 1);
+          return { to: [at[0] + (n % 2 ? 0.4 : -0.4) * Math.ceil(n / 2), 1.2, at[2]] as Vec3, color: cycle.has(owner) ? C.fault : C.ok, lit: true };
+        });
         return (
-          <HwBlock key={r.id} position={pos} slots={r.instances} used={used} label={r.id} sub={`${used}/${r.instances}`}
-            tone={inCycle ? 'fault' : used > 0 ? 'ok' : undefined} signal={signal} size={[Math.max(1.2, 0.55 * r.instances + 0.5), 0.6, 0.9]} />
+          <group key={r.id}>
+            <Socket position={pos} id={r.id} instances={r.instances} used={holders.length} inCycle={inCycle} />
+            {tokens.map((t, k) => (
+              <Move key={k} to={t.to} lambda={3}>
+                <Orb color={t.color} lit={t.lit} />
+              </Move>
+            ))}
+          </group>
         );
       })}
       {s.edges.map((e) => {
@@ -70,13 +134,13 @@ function RagScene({ frame }: SceneProps<RagState>) {
         if (!a || !b) return null;
         const inCycle = cycleEdges.has(e.id) || (dead && cycle.has(e.from) && cycle.has(e.to) && s.cycleEdges.length === 0);
         const color = inCycle ? C.fault : e.kind === 'alloc' ? C.ok : C.wait;
-        return <Beam key={e.id} from={a} to={b} kind={e.kind} color={color} frozen={inCycle} lift={e.kind === 'alloc' ? 0.45 : 0.62} width={e.kind === 'alloc' ? 2.6 : 2.2} trim={e.kind === 'alloc' ? 0.85 : 0.75} />;
+        return <Conduit key={e.id} from={a} to={b} kind={e.kind} color={color} frozen={inCycle} lift={0.4} arc={e.kind === 'alloc' ? 0.7 : 1.3} bend={e.kind === 'alloc' ? 0.35 : -0.35} trim={0.85} />;
       })}
-      {dead && <Tag position={[0, 2.8, 0]} big tone="fault">DEADLOCK · circular wait</Tag>}
+      {dead && <Tag position={[0, 2.6, 0]} big tone="fault">Deadlock: circular wait</Tag>}
     </group>
   );
 }
-export const ragScene: SceneDef<RagState> = { Scene: RagScene, view: { iso: [0, 0.82, 0.57], target: [0, 0, 0.2], w: 15, d: 13.5 } };
+export const ragScene: SceneDef<RagState> = { Scene: RagScene, view: { iso: [0, 0.82, 0.57], target: [0, 0, 0.3], w: 14.5, d: 14, focusZoom: 0.94 } };
 
 /* ------------------------------------------------------------------ */
 /*  Shared rack scene for detection + banker                            */
@@ -114,8 +178,8 @@ function Rack(p: RackProps) {
   const towerX = (j: number) => 5.6 + j * 1.5;
   return (
     <group>
-      <Slab position={[-1.3, 0, 0]} size={[7.2, n * ROW + 0.9]} label={`ALLOCATION (solid) · ${p.pendingLabel} (ghost)`} />
-      <Slab position={[7.2, 0, 0]} size={[5.0, 4.6]} color="#0d1620" edge={C.run} label={`${p.workLabel} VECTOR`} tone="run" />
+      <Slab position={[-1.3, 0, 0]} size={[7.2, n * ROW + 0.9]} label={`Allocation (metal) and ${p.pendingLabel.toLowerCase()} (glass)`} />
+      <Slab position={[7.2, 0, 0]} size={[5.0, 4.6]} edge={C.run} label={`${p.workLabel[0]}${p.workLabel.slice(1).toLowerCase()} vector`} tone="run" />
       {p.res.map((r, j) => (
         <Tag key={r} position={[colX(j), 0.12, rowZ(0, n) - 1.05]} ghost>{r}</Tag>
       ))}
@@ -136,7 +200,7 @@ function Rack(p: RackProps) {
             )}
             <Core position={[-4.1, 0.08, z]} sides={8} radius={0.52} height={0.46} signal={signal}
               tone={dead ? 'fault' : isCur ? (p.currentOk ? 'ok' : 'wait') : fin ? 'ok' : undefined}
-              label={id} sub={seq >= 0 ? `#${seq + 1}` : dead ? '✗' : ''} ghost={!fin && !isCur && !dead} labelOffset={[0, 0.95, 0]} lift={isCur ? 0.2 : 0} />
+              label={id} sub={seq >= 0 ? `#${seq + 1}` : dead ? '✗' : ''} ghost={!fin && !isCur && !dead} labelOffset={[0, 1.1, 0]} lift={isCur ? 0.2 : 0} />
             {Array.from({ length: m }, (_, j) => {
               const a = p.allocation[i]![j]!;
               const q = p.pending[i]![j]!;
@@ -158,17 +222,17 @@ function Rack(p: RackProps) {
           <Tag position={[towerX(j), 0.1, 1.6]} tone="run">{p.res[j]} = {p.work[j]}</Tag>
         </group>
       ))}
-      <Tag position={[7.2, 0.1, -3.6]} ghost>ghost = total instances</Tag>
+      <Tag position={[7.2, 0.1, -3.6]} ghost>glass column = total instances</Tag>
       {p.requestRow !== null && p.requestRow !== undefined && p.requestVec && (
         <>
           <Move to={[-7.6, 0.2, rowZ(p.requestRow, n)]} lambda={4}>
             <mesh position={[0, 0.2, 0]}>
               <boxGeometry args={[0.9, 0.4, 0.9]} />
-              <meshStandardMaterial color="#2a1f0a" emissive={C.wait} emissiveIntensity={0.6} />
+              <Anodized signal={C.wait} intensity={0.45} />
             </mesh>
             <Tag position={[0, 0.8, 0]} tone="wait">request ({p.requestVec.join(', ')})</Tag>
           </Move>
-          <Beam from={[-7.6, 0, rowZ(p.requestRow, n)]} to={[-4.1, 0, rowZ(p.requestRow, n)]} kind="request" color={C.wait} lift={0.45} trim={0.5} />
+          <Conduit from={[-7.6, 0, rowZ(p.requestRow, n)]} to={[-4.1, 0, rowZ(p.requestRow, n)]} kind="request" color={C.wait} lift={0.45} trim={0.5} />
         </>
       )}
       {p.banner && <Tag position={[0.8, 2.6, -n * ROW * 0.5 - 0.6]} big tone={p.banner.tone}>{p.banner.text}</Tag>}
@@ -183,7 +247,7 @@ function DetectionScene({ frame }: SceneProps<DetectionState>) {
       names={s.processes} res={s.resources} allocation={s.allocation} pending={s.request} pendingLabel="REQUEST"
       work={s.work} total={s.total} finish={s.finish} current={s.current} currentOk={s.currentOk} order={s.order}
       deadlocked={s.deadlocked} workLabel="WORK"
-      banner={s.done ? (s.deadlocked.length ? { text: `DEADLOCKED: ${s.deadlocked.join(', ')}`, tone: 'fault' } : { text: `NO DEADLOCK · <${s.order.join(', ')}>`, tone: 'ok' }) : undefined}
+      banner={s.done ? (s.deadlocked.length ? { text: `Deadlocked: ${s.deadlocked.join(', ')}`, tone: 'fault' } : { text: `No deadlock: <${s.order.join(', ')}>`, tone: 'ok' }) : undefined}
     />
   );
 }
@@ -193,12 +257,12 @@ function BankerScene({ frame }: SceneProps<BankerState>) {
   const s = frame.state;
   const unsafe = s.verdict === 'unsafe' || s.verdict === 'denied-unsafe';
   const banner =
-    s.verdict === 'safe' ? { text: `SAFE · <${s.safeSeq.join(', ')}>`, tone: 'ok' as const }
-    : s.verdict === 'granted' ? { text: `GRANTED · <${s.safeSeq.join(', ')}>`, tone: 'ok' as const }
-    : unsafe ? { text: 'UNSAFE STATE · request denied', tone: 'fault' as const }
-    : s.verdict === 'denied-exceeds' ? { text: 'DENIED · exceeds max claim', tone: 'fault' as const }
-    : s.verdict === 'denied-wait' ? { text: 'MUST WAIT · not available', tone: 'wait' as const }
-    : s.pretend ? { text: 'HYPOTHETICAL STATE (pretend allocation)', tone: 'wait' as const } : undefined;
+    s.verdict === 'safe' ? { text: `Safe: <${s.safeSeq.join(', ')}>`, tone: 'ok' as const }
+    : s.verdict === 'granted' ? { text: `Granted: <${s.safeSeq.join(', ')}>`, tone: 'ok' as const }
+    : unsafe ? { text: 'Unsafe state: request denied', tone: 'fault' as const }
+    : s.verdict === 'denied-exceeds' ? { text: 'Denied: exceeds maximum claim', tone: 'fault' as const }
+    : s.verdict === 'denied-wait' ? { text: 'Must wait: not available', tone: 'wait' as const }
+    : s.pretend ? { text: 'Pretend allocation (not granted yet)', tone: 'wait' as const } : undefined;
   return (
     <Rack
       names={s.processes} res={s.resources} allocation={s.allocation} pending={s.need} pendingLabel="NEED"

@@ -1,6 +1,6 @@
 import { C } from '@/theme';
 import type { CpuState, ProcState } from '@/engine/cpu';
-import { Core, GlassBox, Rail, Slab, Tag } from './kit';
+import { Conduit, Core, GlassBox, M, Rail, Slab, Tag } from './kit';
 import type { SceneDef, SceneProps } from './types';
 
 const SIDES = [8, 6, 5, 4, 7, 3, 9, 10];
@@ -13,8 +13,10 @@ const stateTone: Record<ProcState, 'run' | 'wait' | 'ok' | undefined> = {
 
 export const CPU_X = 1.6;
 
-function CpuScene({ frame }: SceneProps<CpuState>) {
+function CpuScene({ frame, frames, index }: SceneProps<CpuState>) {
   const s = frame.state;
+  // the dispatch conduit lights only on the step where the scheduler hands over the CPU
+  const dispatched = s.running !== null && frames[index - 1]?.state.running !== s.running;
   const newOnes = s.procs.filter((p) => p.state === 'new').sort((a, b) => a.arrival - b.arrival || a.id.localeCompare(b.id));
   const doneOnes = s.procs.filter((p) => p.state === 'done').sort((a, b) => (a.finish ?? 0) - (b.finish ?? 0) || a.id.localeCompare(b.id));
   const total = s.procs.length;
@@ -43,14 +45,16 @@ function CpuScene({ frame }: SceneProps<CpuState>) {
   const running = s.running ? s.procs.find((p) => p.id === s.running) : null;
   return (
     <group>
-      <Slab position={[-9.4, 0, 0]} size={[2.1, Math.max(4.4, total * 1.3)]} label="ARRIVAL" />
-      <Slab position={[-5.3, 0, 0]} size={[6.6, 1.5]} color="#0e1219" label="READY QUEUE" tone="ok" />
-      <Rail from={[-8.2, 0.09, 0]} to={[-1.2, 0.09, 0]} color="#244b44" dashed />
-      <GlassBox position={[CPU_X, 0, 0]} size={[2.9, 1.7, 2.9]} tone={running ? C.run : '#5b667d'} opacity={0.09} />
-      <Slab position={[CPU_X, 0, 0]} size={[2.9, 2.9]} color="#0d1620" edge={running ? C.run : '#2d3546'} label="CPU EXECUTION CHAMBER" tone={running ? 'run' : undefined} />
-      <Slab position={[CPU_X, 0, -4.6]} size={[4.6, 1.7]} color="#17130c" edge="#5d4414" label="I/O WAIT" tone="wait" labelAt="back" />
-      <Slab position={[CPU_X, 0, 4.7]} size={[6.2, 2.8]} color="#0d1115" label="TERMINATED" />
-      <Rail from={[-1.0, 0.09, 0]} to={[0.1, 0.09, 0]} color={C.run} />
+      <Slab position={[-9.4, 0, 0]} size={[2.1, Math.max(4.4, total * 1.3)]} label="Arrival" />
+      <Slab position={[-5.3, 0, 0]} size={[6.6, 1.5]} label="Ready queue" tone="ok" />
+      <Rail from={[-8.2, 0.1, 0.55]} to={[-1.9, 0.1, 0.55]} />
+      <Rail from={[-8.2, 0.1, -0.55]} to={[-1.9, 0.1, -0.55]} />
+      <Slab position={[CPU_X, 0, 0]} size={[3.3, 3.3]} edge={running ? C.run : undefined} label="CPU" tone={running ? 'run' : undefined} />
+      <GlassBox position={[CPU_X, 0.08, 0]} size={[2.9, 1.5, 2.9]} tone={running ? C.run : M.hairline} frost={0.16} />
+      <Slab position={[CPU_X, 0, -4.6]} size={[4.6, 1.7]} edge={s.ioQueue.length ? C.wait : undefined} label="I/O wait" tone="wait" labelAt="back" />
+      <Slab position={[CPU_X, 0, 4.7]} size={[6.2, 2.8]} label="Terminated" />
+      {dispatched && <Conduit from={[-2.0, 0, 0]} to={[CPU_X, 0, 0]} kind="alloc" color={C.run} lift={0.3} arc={0.5} trim={0.2} />}
+      {s.ioQueue.length > 0 && <Conduit from={[CPU_X, 0, 0]} to={[CPU_X, 0, -4.6]} kind="request" color={C.wait} lift={0.35} arc={2.1} trim={0.6} />}
       <Tag position={[CPU_X, 0, 0]} offset={[0, 2.35, 0]} ghost>t = {frame.clockTick}{s.quantumLeft !== null && running ? ` · quantum ${s.quantumLeft}/${s.quantum}` : ''}</Tag>
       {s.procs.map((p, i) => (
         <Core

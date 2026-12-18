@@ -13,6 +13,8 @@ export interface LabelItem {
   tone?: 'run' | 'wait' | 'ok' | 'fault';
   big?: boolean;
   ghost?: boolean;
+  /** Draw a thin leader line back to the object the label belongs to. */
+  leader?: boolean;
 }
 
 interface LabelStore {
@@ -32,7 +34,7 @@ export const useLabels = create<LabelStore>((set) => ({
   }),
 }));
 
-export const labelPos = new Map<string, { x: number; y: number; visible: boolean }>();
+export const labelPos = new Map<string, { x: number; y: number; ax: number; ay: number; visible: boolean }>();
 
 /** Which label wins when two want the same pixels. */
 function rank(it?: LabelItem): number {
@@ -49,6 +51,7 @@ export function LabelLayer() {
   const items = useLabels((s) => s.items);
   const els = useRef(new Map<string, HTMLDivElement>());
   const root = useRef<HTMLDivElement>(null);
+  const lines = useRef(new Map<string, SVGLineElement>());
 
   useEffect(() => {
     let raf = 0;
@@ -70,6 +73,8 @@ export function LabelLayer() {
       const order = Array.from(els.current).sort((a, b) => rank(current[b[0]]) - rank(current[a[0]]));
       for (const [id, el] of order) {
         const p = labelPos.get(id);
+        const line = lines.current.get(id);
+        line?.setAttribute('visibility', 'hidden');
         if (!p || !p.visible || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
           el.style.visibility = 'hidden';
           continue;
@@ -88,6 +93,14 @@ export function LabelLayer() {
         taken.push(boxAt(y));
         el.style.visibility = 'visible';
         el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
+        const end = p.ay > y ? y + h / 2 : y - h / 2;
+        if (line && Math.abs(p.ay - end) > 7) {
+          line.setAttribute('visibility', 'visible');
+          line.setAttribute('x1', String(Math.round(p.ax)));
+          line.setAttribute('y1', String(Math.round(p.ay)));
+          line.setAttribute('x2', String(x));
+          line.setAttribute('y2', String(Math.round(end)));
+        }
       }
     };
     raf = requestAnimationFrame(tick);
@@ -96,6 +109,11 @@ export function LabelLayer() {
 
   return (
     <div ref={root} className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
+      <svg className="absolute inset-0 h-full w-full" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1">
+        {Object.entries(items).map(([id, it]) => it.leader && (
+          <line key={id} visibility="hidden" ref={(el) => { if (el) lines.current.set(id, el); else lines.current.delete(id); }} />
+        ))}
+      </svg>
       {Object.entries(items).map(([id, it]) => (
         <div
           key={id}

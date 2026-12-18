@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Line } from '@react-three/drei';
 import { C } from '@/theme';
 import type { AmdahlState } from '@/engine/amdahl';
-import { Bar, Move, Slab, Tag } from './kit';
+import { Anodized, Bar, GlowMaterial, Move, Slab, Tag } from './kit';
 import type { SceneDef, SceneProps } from './types';
 import { fmt } from '@/engine/types';
 
@@ -29,7 +29,7 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
 
   return (
     <group>
-      <Slab position={[-4.6, 0, 2.3]} size={[Math.max(3.4, cols * gap + 1), Math.max(3, rows * gap + 1)]} label={`${s.N} CORE${s.N > 1 ? 'S' : ''}`} tone="run" />
+      <Slab position={[-4.6, 0, 2.3]} size={[Math.max(3.4, cols * gap + 1), Math.max(3, rows * gap + 1)]} label={`${s.N} core${s.N > 1 ? 's' : ''}`} tone="run" />
       {Array.from({ length: s.N }, (_, i) => {
         const col = i % cols;
         const row = Math.floor(i / cols);
@@ -40,19 +40,27 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
       })}
 
       {/* time bars: serial (amber) + parallel (cyan) */}
-      <Slab position={[x0 + 3.6, 0, 1]} size={[8.2, 3.2]} label="EXECUTION TIME" />
+      <Slab position={[x0 + 3.6, 0, 1]} size={[8.2, 3.2]} label="Execution time" />
       {[{ z: 0.1, serial: 1 - s.S, par: s.S, name: 'T(1)' }, { z: 1.9, serial: s.serialTime, par: s.parallelTime, name: `T(${s.N})` }].map((b, bi) => (
         <group key={bi}>
           <Move to={[x0 + barLen(b.serial) / 2, 0.16, b.z]} lambda={6}>
             <mesh scale={[Math.max(0.001, barLen(b.serial)), 1, 0.9]}>
               <boxGeometry args={[1, 0.32, 1]} />
-              <meshStandardMaterial color="#2a1f0a" emissive={C.wait} emissiveIntensity={0.55} metalness={0.4} roughness={0.5} />
+              <Anodized signal={C.wait} intensity={0.3} />
+            </mesh>
+            <mesh position={[0, 0.17, 0]} scale={[Math.max(0.001, barLen(b.serial)), 1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[1, 0.14]} />
+              <GlowMaterial color={C.wait} />
             </mesh>
           </Move>
           <Move to={[x0 + barLen(b.serial) + barLen(b.par) / 2, 0.16, b.z]} lambda={6}>
             <mesh scale={[Math.max(0.001, barLen(b.par)), 1, 0.9]}>
               <boxGeometry args={[1, 0.32, 1]} />
-              <meshStandardMaterial color="#0a2230" emissive={C.run} emissiveIntensity={0.55} metalness={0.4} roughness={0.5} />
+              <Anodized signal={C.run} intensity={0.3} />
+            </mesh>
+            <mesh position={[0, 0.17, 0]} scale={[Math.max(0.001, barLen(b.par)), 1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[1, 0.14]} />
+              <GlowMaterial color={C.run} />
             </mesh>
           </Move>
           <Tag position={[x0 - 0.7, 0, b.z]} offset={[0, 0.2, 0]} ghost>{b.name}</Tag>
@@ -61,7 +69,7 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
       <Tag position={[x0 + 3.6, 0, -0.9]} ghost><span style={{ color: C.wait }}>■ serial {fmt((1 - s.S) * 100, 0)}%</span>  <span style={{ color: C.run }}>■ parallel {fmt(s.S * 100, 0)}%</span></Tag>
 
       {/* speedup chart on the floor */}
-      <Slab position={[(CHART_X0 + CHART_X1) / 2, 0, CHART_Z0 - CHART_ZLEN / 2]} size={[CHART_X1 - CHART_X0 + 1.6, CHART_ZLEN + 0.8]} color="#0c0f16" label="SPEEDUP vs CORES (N = 1 … 64)" labelAt="back" />
+      <Slab position={[(CHART_X0 + CHART_X1) / 2, 0, CHART_Z0 - CHART_ZLEN / 2]} size={[CHART_X1 - CHART_X0 + 1.6, CHART_ZLEN + 0.8]} label="Speedup vs cores (N = 1 to 64)" labelAt="back" />
       <Line points={curve} color={C.run} lineWidth={3} />
       {isFinite(s.limit) && s.limit <= SP_MAX && (
         <>
@@ -75,11 +83,11 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
       <Move to={[cx(s.N), 0, cz(s.speedup)]} lambda={5}>
         <mesh position={[0, 0.5, 0]}>
           <sphereGeometry args={[0.2, 20, 20]} />
-          <meshBasicMaterial color={C.ok} toneMapped={false} />
+          <GlowMaterial color={C.ok} />
         </mesh>
         <mesh position={[0, 0.25, 0]}>
           <cylinderGeometry args={[0.025, 0.025, 0.5, 8]} />
-          <meshBasicMaterial color={C.ok} toneMapped={false} />
+          <GlowMaterial color={C.ok} />
         </mesh>
         <Tag position={[0, 0.9, 0]} tone="ok">N={s.N} · {fmt(s.speedup, 2)}×</Tag>
       </Move>

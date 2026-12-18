@@ -1,6 +1,8 @@
 import { Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei';
+import { Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei';
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import type { Vec3 } from '@/engine/types';
 import type { CameraMode } from '@/store/lab';
@@ -13,6 +15,8 @@ export interface SceneView {
   /** World-space width and depth the scene must fit inside. */
   w: number;
   d: number;
+  /** Distance multiplier while the camera is focused on an event (default 0.82). */
+  focusZoom?: number;
 }
 
 const FOV = 36;
@@ -39,7 +43,7 @@ function CameraRig({
   useEffect(() => {
     const tgt = new THREE.Vector3(...view.target);
     if (focus) tgt.set(focus[0], view.target[1], focus[2]);
-    const zoom = focus ? 0.78 : 1;
+    const zoom = focus ? view.focusZoom ?? 0.82 : 1;
     const dist = fitDistance(view, aspect, mode, size.width < 640) * zoom;
     if (mode === 'top') {
       goal.current.pos.set(tgt.x, tgt.y + dist, tgt.z + 0.0001);
@@ -86,20 +90,22 @@ function Studio({ mode }: { mode: CameraMode }) {
     <>
       <color attach="background" args={[C.bg]} />
       <fog attach="fog" args={[C.bg, 40, 95]} />
-      <hemisphereLight args={['#9db3d4', '#0a0c12', 0.55]} />
-      <directionalLight position={[7, 12, 6]} intensity={1.7} color="#e7eefb" />
-      <directionalLight position={[-8, 5, -7]} intensity={0.55} color="#9fb4d6" />
-      <Environment resolution={128}>
-        <Lightformer form="rect" intensity={2.2} position={[0, 7, 0]} rotation-x={Math.PI / 2} scale={[14, 14, 1]} color="#dfe8f6" />
-        <Lightformer form="rect" intensity={1.1} position={[-9, 3, 2]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} color="#b9c9e2" />
-        <Lightformer form="rect" intensity={0.9} position={[9, 3, -2]} rotation-y={-Math.PI / 2} scale={[10, 4, 1]} color="#c8d3e6" />
+      <hemisphereLight args={['#dde3ee', '#191b20', 1.1]} />
+      <directionalLight position={[7, 12, 6]} intensity={2.1} color="#f4f6fa" />
+      <directionalLight position={[-8, 5, -7]} intensity={0.9} color="#b9c4d8" />
+      {/* softbox studio: these panels are what the metal and glass reflect */}
+      <Environment resolution={256}>
+        <Lightformer form="rect" intensity={2.6} position={[0, 7, 0]} rotation-x={Math.PI / 2} scale={[12, 5, 1]} color="#f2f4f8" />
+        <Lightformer form="rect" intensity={2} position={[-9, 3, 2]} rotation-y={Math.PI / 2} scale={[10, 1.2, 1]} color="#d5dceb" />
+        <Lightformer form="rect" intensity={1.4} position={[9, 2, -2]} rotation-y={-Math.PI / 2} scale={[10, 0.8, 1]} color="#dfe7f5" />
+        <Lightformer form="rect" intensity={1.1} position={[0, 2.5, -10]} scale={[16, 0.6, 1]} color="#ffffff" />
+        <Lightformer form="ring" intensity={0.8} position={[0, 4, 9]} scale={[3, 3, 1]} color="#cfdcf2" />
       </Environment>
       <Grid
-        position={[0, -0.005, 0]} args={[80, 80]} cellSize={0.5} cellThickness={0.5} cellColor={mode === 'top' ? '#2a3346' : '#1b2230'}
-        sectionSize={2.5} sectionThickness={1} sectionColor={mode === 'top' ? '#3b475e' : '#27324a'} fadeDistance={mode === 'top' ? 80 : 54} fadeStrength={1.4}
+        position={[0, -0.005, 0]} args={[80, 80]} cellSize={0.5} cellThickness={0.5} cellColor={mode === 'top' ? '#262a33' : '#191c23'}
+        sectionSize={2.5} sectionThickness={1} sectionColor={mode === 'top' ? '#383e4b' : '#242832'} fadeDistance={mode === 'top' ? 80 : 54} fadeStrength={1.4}
         infiniteGrid
       />
-      <ContactShadows position={[0, 0.003, 0]} opacity={0.6} scale={34} blur={2.6} far={4} resolution={512} color="#000000" />
     </>
   );
 }
@@ -112,7 +118,7 @@ export function Stage({
     <div className="absolute inset-0" style={{ isolation: 'isolate' }}>
       <Canvas
         dpr={[1, 1.75]} camera={{ fov: FOV, near: 0.1, far: 200, position: [view.iso[0] * 3, view.iso[1] * 3, view.iso[2] * 3] }}
-        gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
+        gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping }}
         style={{ touchAction: 'none' }}
         aria-label={mode === 'iso' ? '3D isometric simulation stage' : '2D top-down whiteboard stage'} role="img"
       >
@@ -124,6 +130,12 @@ export function Stage({
             minDistance={4} maxDistance={90} maxPolarAngle={Math.PI / 2.08} zoomSpeed={0.8} panSpeed={0.8}
           />
           {children}
+          {/* selective bloom: only colours pushed above 1.0 (lit signals) cross the threshold */}
+          <EffectComposer multisampling={4}>
+            <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.12} intensity={0.75} radius={0.62} />
+            <Vignette offset={0.3} darkness={0.3} />
+            <ToneMapping mode={ToneMappingMode.LINEAR} />
+          </EffectComposer>
         </Suspense>
       </Canvas>
     </div>
