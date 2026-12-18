@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Signal } from '@/engine/types';
-import { signalColor } from '@/theme';
+import { signalColor, tint } from '@/theme';
 import { Chip, NumInput } from '../ui';
 
 export interface PanelProps<S = any, P = any> {
@@ -9,7 +9,6 @@ export interface PanelProps<S = any, P = any> {
   index: number;
   params: P;
   setParams: (patch: any, opts?: { jumpToEnd?: boolean }) => void;
-  presentation: boolean;
 }
 
 export interface EditorProps<P = any> {
@@ -23,9 +22,9 @@ export function MetricStrip({ metrics }: { metrics: { label: string; value: stri
     <div className="@container shrink-0">
       <div className="grid gap-1.5 @max-[310px]:grid-cols-2!" style={{ gridTemplateColumns: `repeat(${Math.min(4, metrics.length)}, minmax(0, 1fr))` }}>
         {metrics.slice(0, 4).map((m) => (
-          <div key={m.label} className="panel min-w-0 px-2.5 py-1.5">
-            <div className="truncate text-[10.5px] leading-tight text-ink-3">{m.label}</div>
-            <div className="num truncate text-[15px] font-medium leading-tight" style={{ color: m.tone ? signalColor(m.tone) : '#e6e9f0' }} title={m.value}>
+          <div key={m.label} className="panel min-w-0 px-4 py-3">
+            <div className="truncate text-[13px] leading-tight text-ink-3">{m.label}</div>
+            <div className="num truncate text-[18px] font-medium leading-snug" style={{ color: m.tone ? signalColor(m.tone) : 'var(--ink)' }} title={m.value}>
               {m.value}
             </div>
           </div>
@@ -69,7 +68,7 @@ export function Matrix({ cols, rows, caption, footer, labelHeader = '' }: { cols
 
 export function CodeListing({ title, lines, active, done, tone = 'run' }: { title: string; lines: string[]; active?: number | null; done?: number; tone?: Signal }) {
   return (
-    <div className="min-w-0 rounded-lg border border-line bg-black/25">
+    <div className="min-w-0 rounded-lg border border-line bg-sunken">
       <div className="border-b border-line px-2 py-1 text-[11px] font-medium text-ink-2">{title}</div>
       <ol className="mono py-1 text-[11.5px] leading-[1.55]">
         {lines.map((l, i) => {
@@ -78,7 +77,7 @@ export function CodeListing({ title, lines, active, done, tone = 'run' }: { titl
             <li
               key={i}
               className="flex gap-1.5 px-2 transition-colors"
-              style={{ background: on ? `${signalColor(tone)}1f` : undefined, color: on ? '#e6e9f0' : done !== undefined && i < done ? '#7b8394' : '#aab1c0', boxShadow: on ? `inset 2px 0 0 ${signalColor(tone)}` : undefined }}
+              style={{ background: on ? tint(signalColor(tone), 12) : undefined, color: on ? 'var(--ink)' : done !== undefined && i < done ? 'var(--ink-3)' : 'var(--ink-2)', boxShadow: on ? `inset 2px 0 0 ${signalColor(tone)}` : undefined }}
             >
               <span className="w-3 shrink-0 text-right text-ink-3">{i + 1}</span>
               <span className="min-w-0 break-words">{l}</span>

@@ -11,18 +11,15 @@ const damp = THREE.MathUtils.damp;
 /** Light pulses hold still when the visitor asks for reduced motion. */
 export const stillMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Neutral hardware palette. Signal colour only ever appears as light, never as a painted body. */
-export const M = {
-  anodized: '#59606e',
-  anodizedDark: '#383d48',
-  plate: '#22252d',
-  hairline: '#646b7a',
-  steel: '#9aa1ae',
-} as const;
+/** Neutral body colours per theme. Signal colour comes from `C`. */
+const NEUTRAL = {
+  dark: { anodized: '#8b93a5', anodizedDark: '#4a505f', plate: '#1b1e26', hairline: '#596173', steel: '#c2c8d4', board: '#14171f', die: '#232936', well: '#2a303d' },
+  light: { anodized: '#b7bdc9', anodizedDark: '#99a1b0', plate: '#e3e4e9', hairline: '#a9b0bd', steel: '#7d8596', board: '#dcdee4', die: '#cfd3dc', well: '#b9bfca' },
+};
+export const M = { ...NEUTRAL.light };
+export const applySceneNeutrals = (theme: 'light' | 'dark') => Object.assign(M, NEUTRAL[theme]);
 
-/** Colours above 1.0 are what the bloom pass picks up, so only lit signals glow. */
-const LIT = 2.1;
-const isSignal = (c: string) => c === C.run || c === C.wait || c === C.ok || c === C.fault;
+const isSignal = (c: string) => c === C.run || c === C.wait || c === C.ok || c === C.fault || c === C.ready;
 
 /* ------------------------------------------------------------------ */
 /*  Micro-tag with leader line (real DOM text, see labels.tsx)          */
@@ -95,46 +92,39 @@ export function Move({
 /* ------------------------------------------------------------------ */
 /*  Materials                                                           */
 /* ------------------------------------------------------------------ */
-/** Brushed, clear-coated aluminium. The emissive tint stays faint so bodies read as metal. */
-export function Anodized({ color = M.anodized, signal, intensity = 0.06, roughness = 0.34, opacity = 1 }: {
-  color?: string; signal?: string; intensity?: number; roughness?: number; opacity?: number;
+/** Studio body material. A signal paints the body outright, so colour reads at a glance. */
+export function Anodized({ color, signal, roughness = 0.45, opacity = 1 }: {
+  color?: string; signal?: string; roughness?: number; opacity?: number;
 }) {
-  const ref = useRef<THREE.MeshPhysicalMaterial>(null);
+  const ref = useRef<THREE.MeshStandardMaterial>(null);
   const target = useMemo(() => new THREE.Color(), []);
+  const want = signal && isSignal(signal) ? signal : color ?? M.anodized;
+  const initial = useRef(want).current;
   useFrame((_, dt) => {
     const m = ref.current;
     if (!m) return;
-    target.set(signal && isSignal(signal) ? signal : '#000000');
-    m.emissive.lerp(target, 1 - Math.exp(-dt * 8));
+    target.set(want);
+    m.color.lerp(target, 1 - Math.exp(-dt * 8));
   });
-  return (
-    <meshPhysicalMaterial
-      ref={ref} color={color} metalness={0.55} roughness={roughness} clearcoat={0.55} clearcoatRoughness={0.3}
-      emissive="#000000" emissiveIntensity={intensity} envMapIntensity={1.25} transparent={opacity < 1} opacity={opacity}
-    />
-  );
+  return <meshStandardMaterial ref={ref} color={initial} metalness={0.15} roughness={roughness} transparent={opacity < 1} opacity={opacity} />;
 }
 
-/** A light source: eases between colours; signal colours are boosted into the bloom range. */
-export function GlowMaterial({ color, opacity = 1, boost }: { color: string; opacity?: number; boost?: number }) {
+/** Flat unlit colour for lamps, rings and pointers; eases between states. */
+export function GlowMaterial({ color, opacity = 1 }: { color: string; opacity?: number }) {
   const ref = useRef<THREE.MeshBasicMaterial>(null);
   const t = useMemo(() => new THREE.Color(), []);
+  const initial = useRef(color).current;
   useFrame((_, dt) => {
     if (!ref.current) return;
-    t.set(color).multiplyScalar(boost ?? (isSignal(color) && opacity > 0.5 ? LIT : 1));
+    t.set(color);
     ref.current.color.lerp(t, 1 - Math.exp(-dt * 8));
   });
-  return <meshBasicMaterial ref={ref} transparent={opacity < 1} opacity={opacity} toneMapped={false} depthWrite={opacity >= 1} />;
+  return <meshBasicMaterial ref={ref} color={initial} transparent={opacity < 1} opacity={opacity} toneMapped={false} depthWrite={opacity >= 1} />;
 }
 
-/** Frosted optical glass. */
-export function Glass({ tint = '#c3cad8', roughness = 0.22, thickness = 0.5 }: { tint?: string; roughness?: number; thickness?: number }) {
-  return (
-    <meshPhysicalMaterial
-      color={tint} transmission={0.96} roughness={roughness} thickness={thickness} ior={1.35} metalness={0}
-      clearcoat={1} clearcoatRoughness={0.08} envMapIntensity={0.7} transparent opacity={0.9} depthWrite={false}
-    />
-  );
+/** Clear glass without a transmission pass: it must not dim what is inside. */
+export function Glass({ tint, opacity = 0.2 }: { tint?: string; opacity?: number }) {
+  return <meshStandardMaterial color={tint ?? M.steel} roughness={0.15} metalness={0} transparent opacity={opacity} depthWrite={false} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,21 +152,21 @@ export function Core({
       {/* body */}
       <mesh position={[0, 0.1 + height / 2, 0]} castShadow>
         <cylinderGeometry args={[radius * 0.86, radius * 0.94, height, sides]} />
-        <Anodized signal={signal} intensity={ghost ? 0.002 : 0.008} opacity={alpha} />
+        <Anodized signal={signal} opacity={alpha} />
         <Edges color={M.hairline} threshold={25} />
       </mesh>
       {/* signal ring on the top face */}
       <mesh position={[0, 0.112 + height, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={ring}>
-        <GlowMaterial color={signal} opacity={ghost ? 0.4 : 1} />
+        <GlowMaterial color={signal === C.dim ? M.hairline : '#ffffff'} opacity={ghost ? 0.4 : 1} />
       </mesh>
       {/* glass lens */}
       <mesh position={[0, 0.1 + height, 0]} scale={[1, 0.45, 1]}>
         <sphereGeometry args={[radius * 0.48, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <Glass tint={ghost ? '#8190aa' : '#dbe7ff'} roughness={0.05} thickness={0.3} />
+        <Glass tint="#ffffff" opacity={ghost ? 0.15 : 0.35} />
       </mesh>
       {!hideLabel && label !== undefined && (
         <Tag position={[0, 0, 0]} offset={labelOffset} tone={tone} ghost={ghost}>
-          {label}{sub !== undefined && sub !== '' && <span style={{ color: '#94a3b8' }}> {sub}</span>}
+          {label}{sub !== undefined && sub !== '' && <span className="hud-sub"> {sub}</span>}
         </Tag>
       )}
     </Move>
@@ -203,7 +193,7 @@ export function HwBlock({
         return (
           <mesh key={i} position={[x, size[1] + 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[sw, size[2] * 0.4]} />
-            <GlowMaterial color={on ? signal : '#232b3d'} />
+            <GlowMaterial color={on ? signal : M.well} />
           </mesh>
         );
       })}
@@ -218,7 +208,7 @@ export function HwBlock({
         </mesh>
       )}
       <Tag position={[0, 0, 0]} offset={[0, size[1] + 0.75, 0]} tone={tone}>
-        {label}{sub !== undefined && <span style={{ color: '#94a3b8' }}> {sub}</span>}
+        {label}{sub !== undefined && <span className="hud-sub"> {sub}</span>}
       </Tag>
     </group>
   );
@@ -228,14 +218,14 @@ export function HwBlock({
 /*  Zone plate                                                          */
 /* ------------------------------------------------------------------ */
 export function Slab({
-  position, size, color = M.plate, edge, height = 0.08, label, tone, labelAt = 'front',
+  position, size, color, edge, height = 0.08, label, tone, labelAt = 'front',
 }: {
   position: Vec3; size: [number, number]; color?: string; edge?: string; height?: number; label?: ReactNode; tone?: 'run' | 'wait' | 'ok' | 'fault'; labelAt?: 'front' | 'back';
 }) {
   return (
     <group position={position}>
       <RoundedBox args={[size[0], height, size[1]]} radius={Math.min(height / 2.2, 0.05)} smoothness={3} position={[0, height / 2, 0]} receiveShadow>
-        <meshPhysicalMaterial color={color} metalness={0.45} roughness={0.52} clearcoat={0.25} envMapIntensity={0.8} />
+        <meshStandardMaterial color={color ?? M.plate} metalness={0.05} roughness={0.8} />
       </RoundedBox>
       {/* hairline inlay; a lit edge only when the zone carries a signal */}
       <mesh position={[0, height + 0.004, size[1] / 2 - 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -254,14 +244,14 @@ export function Slab({
 /* ------------------------------------------------------------------ */
 /*  Frosted glass chamber in a machined frame                           */
 /* ------------------------------------------------------------------ */
-export function GlassBox({ position, size, tone = C.run, frost = 0.3 }: { position: Vec3; size: Vec3; tone?: string; frost?: number }) {
+export function GlassBox({ position, size, tone = C.run }: { position: Vec3; size: Vec3; tone?: string }) {
   const [w, h, d] = size;
   return (
     <group position={[position[0], position[1], position[2]]}>
       <mesh position={[0, h / 2 + 0.02, 0]}>
         <boxGeometry args={size} />
-        <Glass roughness={frost} thickness={0.25} />
-        <Edges color="#747d8f" threshold={20} />
+        <Glass opacity={0.1} />
+        <Edges color={M.hairline} threshold={20} />
       </mesh>
       {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => (
         <mesh key={`${sx}${sz}`} position={[(sx * w) / 2, h / 2, (sz * d) / 2]}>
@@ -300,7 +290,7 @@ export function LockGate({
         <group key={i} ref={r} position={[(i === 0 ? -1 : 1) * leaf * 1.3, 0, 0]}>
           <mesh position={[0, height / 2, 0]}>
             <boxGeometry args={[leaf * 0.96, height * 0.92, 0.09]} />
-            <Glass tint="#c7d5ef" roughness={0.3} thickness={0.2} />
+            <Glass opacity={0.3} />
             <Edges color={M.steel} threshold={20} />
           </mesh>
           <mesh position={[0, height * 0.96, 0]}>
@@ -386,15 +376,12 @@ export function Conduit({
   return (
     <group>
       <mesh geometry={geo}>
-        <meshPhysicalMaterial
-          color={color} emissive={color} emissiveIntensity={frozen ? 1.6 : 0.35} metalness={0.3} roughness={0.25}
-          clearcoat={1} transparent opacity={kind === 'request' ? 0.55 : 0.8}
-        />
+        <meshBasicMaterial color={color} toneMapped={false} transparent opacity={frozen ? 1 : kind === 'request' ? 0.6 : 0.85} />
       </mesh>
       {Array.from({ length: pulses }, (_, i) => (
         <mesh key={i} ref={(el) => { dots.current[i] = el; }}>
           <capsuleGeometry args={[kind === 'alloc' ? 0.07 : 0.055, kind === 'request' ? 0.16 : 0.24, 4, 10]} />
-          <GlowMaterial color={color} boost={2.8} />
+          <GlowMaterial color={color} />
         </mesh>
       ))}
       {kind !== 'plain' && (
@@ -413,7 +400,7 @@ export function Orb({ color, r = 0.17, lit = true }: { color: string; r?: number
     <group>
       <mesh>
         <sphereGeometry args={[r, 24, 24]} />
-        <GlowMaterial color={color} boost={lit ? 1.7 : 0.5} />
+        <GlowMaterial color={lit ? color : M.well} />
       </mesh>
       <mesh>
         <torusGeometry args={[r * 1.35, r * 0.09, 8, 32]} />
@@ -424,8 +411,8 @@ export function Orb({ color, r = 0.17, lit = true }: { color: string; r?: number
 }
 
 /** Machined groove on the floor (lanes, tracks). */
-export function Rail({ from, to, color = M.hairline, width = 1.2, dashed = false }: { from: Vec3; to: Vec3; color?: string; width?: number; dashed?: boolean }) {
-  return <Line points={[from, to]} color={color} lineWidth={width} dashed={dashed} dashSize={0.2} gapSize={0.16} transparent opacity={0.9} />;
+export function Rail({ from, to, color, width = 1.2, dashed = false }: { from: Vec3; to: Vec3; color?: string; width?: number; dashed?: boolean }) {
+  return <Line points={[from, to]} color={color ?? M.hairline} lineWidth={width} dashed={dashed} dashSize={0.2} gapSize={0.16} transparent opacity={0.9} />;
 }
 
 /** Vertical gauge column with eased height. */
@@ -443,7 +430,7 @@ export function Bar({
       <group ref={ref} scale={[1, Math.max(base, height), 1]}>
         <mesh position={[0, 0.5, 0]}>
           <boxGeometry args={[width, 1, width]} />
-          {ghost ? <Glass tint={color} roughness={0.35} thickness={0.1} /> : <Anodized />}
+          {ghost ? <Glass tint={color} opacity={0.35} /> : <Anodized color={color} />}
           <Edges color={ghost ? color : M.hairline} threshold={20} />
         </mesh>
         <mesh position={[0, 1.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>

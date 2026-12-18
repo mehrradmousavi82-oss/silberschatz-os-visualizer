@@ -8,7 +8,7 @@ import type { Vec3 } from '@/engine/types';
 import { Anodized, Conduit, Core, GlowMaterial, HwBlock, M, Move, stillMotion, Tag } from './kit';
 import type { SceneDef, SceneProps } from './types';
 
-const pcbColor: Record<PcbStatus, string> = { running: C.run, ready: C.ok, waiting: C.wait, kernel: C.wait };
+const pcbColor = (s: PcbStatus): string => ({ running: C.run!, ready: C.ready!, waiting: C.wait!, kernel: C.wait! })[s];
 
 /** Top of the raised kernel die. */
 const DIE_Y = 0.55;
@@ -63,16 +63,16 @@ function Pcb({ z, name, view }: { z: number; name: string; view: SyscallState['p
         <group key={i} position={[-0.9 + i * 0.45, 0.245, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.36, 0.82]} />
-            <meshBasicMaterial color="#07090d" />
+            <meshBasicMaterial color={M.plate} />
           </mesh>
           <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.2, 0.62]} />
-            <GlowMaterial color={lit ? color : '#1d2434'} />
+            <GlowMaterial color={lit ? color! : M.well} />
           </mesh>
         </group>
       ))}
       <Tag position={[0, 0, 0]} offset={[0, 1.15, 0]} tone={view.justSaved ? 'wait' : lit ? 'ok' : undefined}>
-        PCB {name} <span style={{ color: '#94a3b8' }}>{lit ? `pc ${view.saved.pc}` : 'empty'}</span>
+        PCB {name} <span className="hud-sub">{lit ? `pc ${view.saved.pc}` : 'empty'}</span>
       </Tag>
     </group>
   );
@@ -91,20 +91,20 @@ function SyscallScene({ frame }: SceneProps<SyscallState>) {
     <group>
       {/* layer 1: substrate, ring 3 */}
       <RoundedBox args={[21, 0.3, 9.6]} radius={0.12} smoothness={4} position={[0.6, 0.15, 0]} receiveShadow>
-        <meshPhysicalMaterial color="#171d2c" metalness={0.7} roughness={0.5} clearcoat={0.3} />
+        <meshStandardMaterial color={M.board} roughness={0.8} />
       </RoundedBox>
       <Tag position={[-6.6, 0.3, 4.8]} offset={[0, 0.1, 0.4]} tone="run" ghost>Ring 3: user space, mode bit 1</Tag>
       {/* bus traces from the user ring to the die */}
       {Array.from({ length: 13 }, (_, i) => (
         <mesh key={i} position={[-4.4, 0.305, -3 + i * 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[2.2, 0.025]} />
-          <GlowMaterial color="#2c313c" />
+          <GlowMaterial color={M.well} />
         </mesh>
       ))}
 
       {/* layer 2: raised kernel die, ring 0, with a lit privilege boundary */}
       <RoundedBox args={[10.6, 0.25, 7.4]} radius={0.08} smoothness={4} position={[DIE_X, DIE_Y - 0.125, 0]}>
-        <meshPhysicalMaterial color="#283047" metalness={0.85} roughness={0.34} clearcoat={0.7} />
+        <meshStandardMaterial color={M.die} roughness={0.6} />
         <Edges color={M.hairline} threshold={30} />
       </RoundedBox>
       {([[0, 3.82, 10.9, 0.09], [0, -3.82, 10.9, 0.09], [5.42, 0, 0.09, 7.7], [-5.42, 0, 0.09, 7.7]] as const).map(([x, z, w, d], i) => (
@@ -117,17 +117,17 @@ function SyscallScene({ frame }: SceneProps<SyscallState>) {
       <Tag position={[DIE_X - 5.4, DIE_Y, 0]} offset={[0, 2.6, 0]} tone={user ? 'run' : 'wait'} big>Mode bit = {s.modeBit}</Tag>
       {s.trap && <Tag position={[DIE_X - 5.4, DIE_Y, -3.2]} offset={[0, 0.9, 0]} tone="wait">{s.trap}</Tag>}
 
-      <Core position={A_HOME} sides={8} radius={0.62} height={0.5} signal={pcbColor[s.pcbA.status === 'kernel' ? 'running' : s.pcbA.status]} tone={s.pcbA.status === 'waiting' ? 'wait' : s.pcbA.status === 'ready' ? 'ok' : 'run'} label="Process A" sub={s.pcbA.status === 'kernel' ? 'in syscall' : s.pcbA.status} />
-      <Core position={B_HOME} sides={6} radius={0.62} height={0.5} signal={pcbColor[s.pcbB.status === 'kernel' ? 'running' : s.pcbB.status]} tone={s.pcbB.status === 'waiting' ? 'wait' : s.pcbB.status === 'ready' ? 'ok' : 'run'} label="Process B" sub={s.pcbB.status === 'kernel' ? 'interrupted' : s.pcbB.status} />
+      <Core position={A_HOME} sides={8} radius={0.62} height={0.5} signal={pcbColor(s.pcbA.status === 'kernel' ? 'running' : s.pcbA.status)} tone={s.pcbA.status === 'waiting' ? 'wait' : s.pcbA.status === 'ready' ? 'ok' : 'run'} label="Process A" sub={s.pcbA.status === 'kernel' ? 'in syscall' : s.pcbA.status} />
+      <Core position={B_HOME} sides={6} radius={0.62} height={0.5} signal={pcbColor(s.pcbB.status === 'kernel' ? 'running' : s.pcbB.status)} tone={s.pcbB.status === 'waiting' ? 'wait' : s.pcbB.status === 'ready' ? 'ok' : 'run'} label="Process B" sub={s.pcbB.status === 'kernel' ? 'interrupted' : s.pcbB.status} />
 
       {/* kernel code */}
       <RoundedBox args={[1.4, 0.7, 3.2]} radius={0.1} smoothness={4} position={[6.7, DIE_Y + 0.35, 0]}>
-        <Anodized signal={s.actor === 'kernel' ? C.wait : undefined} intensity={0.14} />
+        <Anodized signal={s.actor === 'kernel' ? C.wait : undefined} />
       </RoundedBox>
       {Array.from({ length: 6 }, (_, i) => (
         <mesh key={i} position={[6.7, DIE_Y + 0.705, -1.25 + i * 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.95, 0.06]} />
-          <GlowMaterial color={s.actor === 'kernel' ? C.wait : '#2a3348'} />
+          <GlowMaterial color={s.actor === 'kernel' ? '#ffffff' : M.well} />
         </mesh>
       ))}
       <Tag position={[6.7, DIE_Y, 0]} offset={[0, 1.6, 0]}>kernel code</Tag>

@@ -4,14 +4,14 @@ import type { AlgoId } from '@/engine/types';
 
 export interface PrimerContent { idea: string; diagram: ReactNode; steps: [string, string, string]; trap: string }
 
-const INK = '#f1f5f9';
-const DIM = '#94a3b8';
-const LINE = '#46536b';
-const BODY = '#171b26';
-const RUN = '#38bdf8';
-const WAIT = '#f59e0b';
-const OK = '#10b981';
-const FAULT = '#f43f5e';
+const INK = 'var(--ink)';
+const DIM = 'var(--ink-3)';
+const LINE = 'var(--line-strong)';
+const BODY = 'var(--surface)';
+const RUN = 'var(--run)';
+const WAIT = 'var(--wait)';
+const OK = 'var(--ok)';
+const FAULT = 'var(--fault)';
 
 function Svg({ h, label, children }: { h: number; label: string; children: ReactNode }) {
   return (
@@ -51,7 +51,7 @@ const Res = ({ x, y, id, c = LINE, dots = 1 }: { x: number; y: number; id: strin
 /** A Gantt strip drawn to scale, with the average waiting time under it. */
 function Gantt({ segs, total, note }: { segs: [string, number, number][]; total: number; note: string }) {
   const x = (t: number) => 16 + (t / total) * 408;
-  const colors: Record<string, string> = { P1: RUN, P2: OK, P3: WAIT, P4: '#a5b4fc', P5: '#f9a8d4' };
+  const colors: Record<string, string> = { P1: RUN, P2: OK, P3: WAIT, P4: 'var(--ready)', P5: 'var(--fault)' };
   return (
     <Svg h={106} label={`Gantt chart. ${note}`}>
       {segs.map(([p, from, to], i) => (
@@ -250,9 +250,9 @@ export const PRIMERS: Record<AlgoId, PrimerContent> = {
     diagram: (
       <Svg h={190} label="Deadlock states lie inside unsafe states, which are separate from safe states">
         <Box x={10} y={14} w={420} h={164} r={14} c={LINE} fill="none" />
-        <Box x={22} y={28} w={176} h={136} r={12} c={OK} fill="rgba(16,185,129,0.08)" /><T x={110} y={92} c={OK} b>Safe</T><T x={110} y={112} c={DIM}>the banker stays here</T>
-        <Box x={210} y={28} w={208} h={136} r={12} c={WAIT} fill="rgba(245,158,11,0.07)" /><T x={314} y={52} c={WAIT} b>Unsafe</T><T x={314} y={70} c={DIM}>may or may not deadlock</T>
-        <Box x={246} y={88} w={136} h={62} r={10} c={FAULT} fill="rgba(244,63,94,0.12)" /><T x={314} y={123} c={FAULT} b>Deadlock</T>
+        <Box x={22} y={28} w={176} h={136} r={12} c={OK} fill="color-mix(in srgb, var(--ok) 9%, transparent)" /><T x={110} y={92} c={OK} b>Safe</T><T x={110} y={112} c={DIM}>the banker stays here</T>
+        <Box x={210} y={28} w={208} h={136} r={12} c={WAIT} fill="color-mix(in srgb, var(--wait) 9%, transparent)" /><T x={314} y={52} c={WAIT} b>Unsafe</T><T x={314} y={70} c={DIM}>may or may not deadlock</T>
+        <Box x={246} y={88} w={136} h={62} r={10} c={FAULT} fill="color-mix(in srgb, var(--fault) 13%, transparent)" /><T x={314} y={123} c={FAULT} b>Deadlock</T>
       </Svg>
     ),
     steps: ['Need = Max − Allocation.', 'Pretend to grant the request, then look for a safe sequence.', 'Grant it only if every process can still finish.'],

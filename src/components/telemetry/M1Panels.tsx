@@ -1,24 +1,19 @@
+import { tint } from '@/theme';
 import { Row, Matrix, type EditorProps, type PanelProps } from './common';
 import { Section, Segmented, Slider } from '../ui';
 import type { SyscallParams, SyscallState } from '@/engine/syscall';
 import type { AmdahlParams, AmdahlState } from '@/engine/amdahl';
 import { fmt } from '@/engine/types';
-import { C } from '@/theme';
 
 /* ------------------------- system call ------------------------- */
-export function SyscallPanel({ frame, params, setParams, presentation }: PanelProps<SyscallState, SyscallParams>) {
+export function SyscallPanel({ frame }: PanelProps<SyscallState, SyscallParams>) {
   const s = frame.state;
   const user = s.modeBit === 1;
   return (
     <>
-      {!presentation && (
-        <Section title="Scenario">
-          <Segmented label="Scenario" value={params.scenario} onChange={(v) => setParams({ scenario: v })} options={[{ value: 'read', label: 'read() syscall' }, { value: 'timer', label: 'Timer interrupt' }]} size="sm" />
-        </Section>
-      )}
       <Section title="CPU mode">
         <div className="flex items-center gap-3">
-          <div className="num grid h-12 w-12 place-items-center rounded-lg border text-[24px] font-semibold" style={{ borderColor: user ? `${C.run}88` : `${C.wait}88`, color: user ? C.run : C.wait, background: user ? `${C.run}14` : `${C.wait}14` }} aria-label={`Mode bit ${s.modeBit}`}>
+          <div className="num grid h-12 w-12 place-items-center rounded-lg border text-[24px] font-semibold" style={{ borderColor: user ? tint('var(--run)', 53) : tint('var(--wait)', 53), color: user ? 'var(--run)' : 'var(--wait)', background: user ? tint('var(--run)', 8) : tint('var(--wait)', 8) }} aria-label={`Mode bit ${s.modeBit}`}>
             {s.modeBit}
           </div>
           <div className="text-[12.5px] leading-snug text-ink-2">
@@ -44,7 +39,7 @@ export function SyscallPanel({ frame, params, setParams, presentation }: PanelPr
       <Section title="Lifecycle">
         <ol className="space-y-0.5 text-[12px]">
           {s.phases.map((ph, i) => (
-            <li key={i} className="flex items-start gap-2 rounded px-1.5 py-0.5" style={{ background: i === s.phase ? 'rgba(56,189,248,0.12)' : undefined, color: i === s.phase ? '#e6e9f0' : i < s.phase ? '#7b8394' : '#aab1c0' }}>
+            <li key={i} className="flex items-start gap-2 rounded px-1.5 py-0.5" style={{ background: i === s.phase ? tint('var(--run)', 12) : undefined, color: i === s.phase ? 'var(--ink)' : i < s.phase ? 'var(--ink-3)' : 'var(--ink-2)' }}>
               <span className="num w-4 shrink-0 text-right text-ink-3">{i + 1}</span>
               <span>{ph}</span>
             </li>
@@ -67,35 +62,29 @@ function Chart({ s }: { s: AmdahlState }) {
     <svg viewBox={`0 0 ${W} ${Hh}`} className="w-full" role="img" aria-label={`Speedup curve; speedup at N=${s.N} is ${fmt(s.speedup, 2)}`}>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" />
-          <text x={pad.l - 4} y={y(t) + 3} textAnchor="end" className="num" fontSize="9" fill="#7b8394">{fmt(t, 0)}</text>
+          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" />
+          <text x={pad.l - 4} y={y(t) + 3} textAnchor="end" className="num" fontSize="9" fill="var(--ink-3)">{fmt(t, 0)}</text>
         </g>
       ))}
-      {[1, 16, 32, 48, 64].map((n) => <text key={n} x={x(n)} y={Hh - 8} textAnchor="middle" className="num" fontSize="9" fill="#7b8394">{n}</text>)}
+      {[1, 16, 32, 48, 64].map((n) => <text key={n} x={x(n)} y={Hh - 8} textAnchor="middle" className="num" fontSize="9" fill="var(--ink-3)">{n}</text>)}
       {isFinite(s.limit) && s.limit <= maxY && (
         <>
-          <line x1={pad.l} x2={W - pad.r} y1={y(s.limit)} y2={y(s.limit)} stroke={C.wait} strokeDasharray="4 3" />
-          <text x={W - pad.r} y={y(s.limit) - 3} textAnchor="end" className="num" fontSize="9" fill={C.wait}>limit {fmt(s.limit, 1)}×</text>
+          <line x1={pad.l} x2={W - pad.r} y1={y(s.limit)} y2={y(s.limit)} stroke={'var(--wait)'} strokeDasharray="4 3" />
+          <text x={W - pad.r} y={y(s.limit) - 3} textAnchor="end" className="num" fontSize="9" fill={'var(--wait)'}>limit {fmt(s.limit, 1)}×</text>
         </>
       )}
-      <path d={d} fill="none" stroke={C.run} strokeWidth="2" />
-      <circle cx={x(s.N)} cy={y(s.speedup)} r="4.5" fill={C.ok} stroke="#080a0f" strokeWidth="2" />
+      <path d={d} fill="none" stroke={'var(--run)'} strokeWidth="2" />
+      <circle cx={x(s.N)} cy={y(s.speedup)} r="4.5" fill={'var(--ok)'} stroke="var(--surface)" strokeWidth="2" />
     </svg>
   );
 }
 
-export function AmdahlPanel({ frame, params, setParams }: PanelProps<AmdahlState, AmdahlParams>) {
+export function AmdahlPanel({ frame }: PanelProps<AmdahlState, AmdahlParams>) {
   const s = frame.state;
   return (
     <>
-      <Section title="Interactive controls">
-        <div className="space-y-2">
-          <Slider label="Parallel portion S" value={params.parallelPct} min={0} max={100} unit="%" onChange={(v) => setParams({ parallelPct: v }, { jumpToEnd: true })} />
-          <Slider label="Processor cores N" value={params.cores} min={1} max={64} onChange={(v) => setParams({ cores: v }, { jumpToEnd: true })} accent={C.ok} />
-        </div>
-      </Section>
       <Section title="Speedup ≤ 1 / ((1 − S) + S / N)">
-        <div className="num rounded-md border border-line bg-black/30 px-3 py-2 text-[13px] leading-relaxed text-ink-2">
+        <div className="num rounded-md border border-line bg-sunken px-3 py-2 text-[13px] leading-relaxed text-ink-2">
           = 1 / ((1 − {fmt(s.S, 2)}) + {fmt(s.S, 2)} / {s.N})<br />
           = 1 / ({fmt(1 - s.S, 3)} + {fmt(s.S / s.N, 3)}) = <span className="text-[16px] font-semibold text-run">{fmt(s.speedup, 2)}×</span>
         </div>
@@ -117,7 +106,7 @@ export function AmdahlEditor({ params, setParams }: EditorProps<AmdahlParams>) {
   return (
     <div className="grid max-w-xl gap-3">
       <Slider label="Parallel portion S" value={params.parallelPct} min={0} max={100} unit="%" onChange={(v) => setParams({ parallelPct: v }, { jumpToEnd: true })} />
-      <Slider label="Processor cores N" value={params.cores} min={1} max={64} onChange={(v) => setParams({ cores: v }, { jumpToEnd: true })} accent={C.ok} />
+      <Slider label="Processor cores N" value={params.cores} min={1} max={64} onChange={(v) => setParams({ cores: v }, { jumpToEnd: true })} />
     </div>
   );
 }

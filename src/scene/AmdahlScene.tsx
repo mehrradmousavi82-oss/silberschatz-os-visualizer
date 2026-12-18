@@ -46,7 +46,7 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
           <Move to={[x0 + barLen(b.serial) / 2, 0.16, b.z]} lambda={6}>
             <mesh scale={[Math.max(0.001, barLen(b.serial)), 1, 0.9]}>
               <boxGeometry args={[1, 0.32, 1]} />
-              <Anodized signal={C.wait} intensity={0.3} />
+              <Anodized color={C.wait} />
             </mesh>
             <mesh position={[0, 0.17, 0]} scale={[Math.max(0.001, barLen(b.serial)), 1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[1, 0.14]} />
@@ -56,7 +56,7 @@ function AmdahlScene({ frame }: SceneProps<AmdahlState>) {
           <Move to={[x0 + barLen(b.serial) + barLen(b.par) / 2, 0.16, b.z]} lambda={6}>
             <mesh scale={[Math.max(0.001, barLen(b.par)), 1, 0.9]}>
               <boxGeometry args={[1, 0.32, 1]} />
-              <Anodized signal={C.run} intensity={0.3} />
+              <Anodized color={C.run} />
             </mesh>
             <mesh position={[0, 0.17, 0]} scale={[Math.max(0.001, barLen(b.par)), 1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[1, 0.14]} />

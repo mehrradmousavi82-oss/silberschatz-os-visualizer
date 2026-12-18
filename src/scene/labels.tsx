@@ -109,7 +109,7 @@ export function LabelLayer() {
 
   return (
     <div ref={root} className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
-      <svg className="absolute inset-0 h-full w-full" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1">
+      <svg className="absolute inset-0 h-full w-full" fill="none" stroke="var(--ink-3)" strokeOpacity="0.45" strokeWidth="1">
         {Object.entries(items).map(([id, it]) => it.leader && (
           <line key={id} visibility="hidden" ref={(el) => { if (el) lines.current.set(id, el); else lines.current.delete(id); }} />
         ))}

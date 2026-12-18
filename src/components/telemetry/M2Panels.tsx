@@ -1,29 +1,24 @@
+import { tint } from '@/theme';
 import { Chips, CodeListing, Matrix, Row, type EditorProps, type PanelProps } from './common';
 import { Section, Segmented, Slider } from '../ui';
 import type { BufferParams, BufferState, PhilParams, PhilosophersState, RaceParams, RaceState, SemParams, SemState } from '@/engine/sync';
-import { C } from '@/theme';
 
 /* ------------------------------ race ------------------------------ */
-export function RacePanel({ frame, params, setParams, presentation }: PanelProps<RaceState, RaceParams>) {
+export function RacePanel({ frame }: PanelProps<RaceState, RaceParams>) {
   const s = frame.state;
   const off = s.protection === 'mutex' ? 1 : 0;
   return (
     <>
-      {!presentation && (
-        <Section title="Protection">
-          <Segmented label="Protection" value={params.protection} onChange={(v) => setParams({ protection: v }, { jumpToEnd: false })} options={[{ value: 'none', label: 'Unprotected (race)' }, { value: 'mutex', label: 'Mutex lock' }]} />
-        </Section>
-      )}
       <Section title="Shared state">
         <div className="grid grid-cols-3 gap-2">
-          {[{ l: 'counter', v: s.counter, t: s.lostUpdate ? C.fault : C.run }, { l: 'expected', v: s.expected, t: C.ok }, { l: 'lock', v: s.protection === 'mutex' ? (s.lockHolder === null ? 'free' : `T${s.lockHolder}`) : 'none', t: s.lockHolder === null ? C.ok : C.wait }].map((c) => (
-            <div key={c.l} className="rounded-lg border border-line bg-black/25 px-2.5 py-1.5">
+          {[{ l: 'counter', v: s.counter, t: s.lostUpdate ? 'var(--fault)' : 'var(--run)' }, { l: 'expected', v: s.expected, t: 'var(--ok)' }, { l: 'lock', v: s.protection === 'mutex' ? (s.lockHolder === null ? 'free' : `T${s.lockHolder}`) : 'none', t: s.lockHolder === null ? 'var(--ok)' : 'var(--wait)' }].map((c) => (
+            <div key={c.l} className="rounded-lg border border-line bg-sunken px-2.5 py-1.5">
               <div className="text-[10.5px] text-ink-3">{c.l}</div>
               <div className="num text-[22px] font-semibold leading-tight" style={{ color: c.t }}>{c.v}</div>
             </div>
           ))}
         </div>
-        {s.lostUpdate && <p className="mt-2 rounded-md border border-fault/40 bg-fault/10 px-2.5 py-1.5 text-[12px] text-[#ffd0d8]">Lost update detected: counter ≠ expected value.</p>}
+        {s.lostUpdate && <p className="mt-2 rounded-md border border-fault/40 bg-fault/10 px-2.5 py-1.5 text-[12px] text-fault">Lost update detected: counter ≠ expected value.</p>}
       </Section>
       <Section title="Machine instructions">
         <div className="grid grid-cols-2 gap-2">
@@ -50,35 +45,23 @@ export function RaceEditor({ params, setParams }: EditorProps<RaceParams>) {
 }
 
 /* --------------------------- semaphores --------------------------- */
-export function SemPanel({ frame, frames, index, params, setParams, presentation }: PanelProps<SemState, SemParams>) {
+export function SemPanel({ frame, frames, index }: PanelProps<SemState, SemParams>) {
   const s = frame.state;
   const log = frames.slice(1, index + 1).filter((f: any) => f.state.op).slice(-6).reverse();
   return (
     <>
-      {!presentation && (
-        <Section title="Semaphore setup">
-          <div className="space-y-2">
-            <Segmented label="Semaphore kind" value={params.kind} onChange={(v) => setParams({ kind: v, initial: v === 'binary' ? 1 : Math.max(2, params.initial) })} options={[{ value: 'binary', label: 'Binary (S=1)' }, { value: 'counting', label: 'Counting' }]} size="sm" />
-            <div className="grid grid-cols-3 gap-3">
-              <Slider label="Instances" value={params.kind === 'binary' ? 1 : params.initial} min={1} max={5} onChange={(v) => setParams({ initial: v })} />
-              <Slider label="Processes" value={params.procs} min={2} max={8} onChange={(v) => setParams({ procs: v })} />
-              <Slider label="Hold ticks" value={params.hold} min={1} max={6} onChange={(v) => setParams({ hold: v })} />
-            </div>
-          </div>
-        </Section>
-      )}
       <Section title="Semaphore S">
         <div className="flex items-end gap-4">
           <div>
             <div className="text-[10.5px] text-ink-3">S.value</div>
-            <div className="num text-[34px] font-semibold leading-none" style={{ color: s.value < 0 ? C.wait : s.value === 0 ? C.fault : C.ok }}>{s.value}</div>
+            <div className="num text-[34px] font-semibold leading-none" style={{ color: s.value < 0 ? 'var(--wait)' : s.value === 0 ? 'var(--fault)' : 'var(--ok)' }}>{s.value}</div>
           </div>
           <div className="min-w-0 flex-1 space-y-0.5 text-[12px]">
             <Row label="Inside (holders)"><Chips items={s.holders} tone="run" /></Row>
             <Row label="Waiting list"><Chips items={s.waiters} tone="wait" /></Row>
           </div>
         </div>
-        <pre className="mono mt-2 whitespace-pre-wrap break-words rounded-md border border-line bg-black/30 px-2.5 py-1.5 text-[11.5px] leading-[1.5] text-ink-2">{`wait(S):   S.value--; if (S.value < 0) { add P to list; block(); }
+        <pre className="mono mt-2 whitespace-pre-wrap break-words rounded-md border border-line bg-sunken px-2.5 py-1.5 text-[11.5px] leading-[1.5] text-ink-2">{`wait(S):   S.value--; if (S.value < 0) { add P to list; block(); }
 signal(S): S.value++; if (S.value <= 0) { remove P from list; wakeup(P); }`}</pre>
       </Section>
       <Section title="Processes">
@@ -107,34 +90,23 @@ export function SemEditor({ params, setParams }: EditorProps<SemParams>) {
 }
 
 /* ---------------------------- bounded buffer ---------------------------- */
-export function BufferPanel({ frame, params, setParams, presentation }: PanelProps<BufferState, BufferParams>) {
+export function BufferPanel({ frame }: PanelProps<BufferState, BufferParams>) {
   const s = frame.state;
   return (
     <>
-      {!presentation && (
-        <Section title="Scenario">
-          <div className="space-y-2">
-            <Segmented label="Speed ratio" value={params.scenario} onChange={(v) => setParams({ scenario: v })} size="sm" options={[{ value: 'balanced', label: 'Balanced' }, { value: 'producer-fast', label: 'Fast producer' }, { value: 'consumer-fast', label: 'Fast consumer' }]} />
-            <div className="grid grid-cols-2 gap-3">
-              <Slider label="Buffer size n" value={params.size} min={2} max={8} onChange={(v) => setParams({ size: v })} />
-              <Slider label="Items to produce" value={params.items} min={2} max={12} onChange={(v) => setParams({ items: v })} />
-            </div>
-          </div>
-        </Section>
-      )}
       <Section title="Semaphores">
         <div className="grid grid-cols-3 gap-2">
           {[{ n: 'empty', v: s.empty, q: s.queues.empty }, { n: 'full', v: s.full, q: s.queues.full }, { n: 'mutex', v: s.mutex, q: s.queues.mutex }].map((x) => (
-            <div key={x.n} className="rounded-lg border border-line bg-black/25 px-2.5 py-1.5">
+            <div key={x.n} className="rounded-lg border border-line bg-sunken px-2.5 py-1.5">
               <div className="text-[10.5px] text-ink-3">{x.n}</div>
-              <div className="num text-[24px] font-semibold leading-tight" style={{ color: x.v < 0 ? C.wait : x.v === 0 ? C.fault : C.ok }}>{x.v}</div>
+              <div className="num text-[24px] font-semibold leading-tight" style={{ color: x.v < 0 ? 'var(--wait)' : x.v === 0 ? 'var(--fault)' : 'var(--ok)' }}>{x.v}</div>
               <div className="num text-[10.5px] text-ink-3">{x.q.length ? `asleep: ${x.q.join(',')}` : 'no waiters'}</div>
             </div>
           ))}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1" aria-label="Buffer contents">
           {s.slots.map((v, i) => (
-            <span key={i} className="num grid h-7 w-9 place-items-center rounded border text-[12px]" style={{ borderColor: i === s.inPtr ? C.run : i === s.outPtr ? C.wait : 'rgba(255,255,255,0.1)', background: v === null ? 'transparent' : `${C.ok}22`, color: v === null ? '#7b8394' : '#a7f0d3' }}>
+            <span key={i} className="num grid h-7 w-9 place-items-center rounded border text-[12px]" style={{ borderColor: i === s.inPtr ? 'var(--run)' : i === s.outPtr ? 'var(--wait)' : 'var(--line-strong)', background: v === null ? 'transparent' : tint('var(--ok)', 13), color: v === null ? 'var(--ink-3)' : 'var(--ok)' }}>
               {v === null ? '·' : v}
             </span>
           ))}
@@ -162,18 +134,10 @@ export function BufferEditor({ params, setParams }: EditorProps<BufferParams>) {
 }
 
 /* ---------------------------- philosophers ---------------------------- */
-export function PhilPanel({ frame, params, setParams, presentation }: PanelProps<PhilosophersState, PhilParams>) {
+export function PhilPanel({ frame }: PanelProps<PhilosophersState, PhilParams>) {
   const s = frame.state;
   return (
     <>
-      {!presentation && (
-        <Section title="Protocol">
-          <div className="space-y-2">
-            <Segmented label="Protocol" value={params.mode} onChange={(v) => setParams({ mode: v })} options={[{ value: 'naive', label: 'Naive deadlock' }, { value: 'asymmetric', label: 'Asymmetric (free)' }]} />
-            <Slider label="Philosophers" value={params.count} min={3} max={8} onChange={(v) => setParams({ count: v })} />
-          </div>
-        </Section>
-      )}
       <Section title="Philosophers">
         <Matrix labelHeader="Phil" cols={['state', 'holds', 'wants', 'order']}
           rows={s.phil.map((p) => ({
@@ -184,7 +148,7 @@ export function PhilPanel({ frame, params, setParams, presentation }: PanelProps
       <Section title="Chopsticks (semaphores = 1)">
         <div className="flex flex-wrap gap-1.5">
           {s.chop.map((c) => (
-            <span key={c.id} className="num rounded-md border px-2 py-1 text-[12px]" style={{ borderColor: s.cycle.includes(c.id) ? `${C.fault}aa` : c.owner === null ? 'rgba(255,255,255,0.1)' : `${C.ok}66`, color: s.cycle.includes(c.id) ? '#ffd0d8' : c.owner === null ? '#aab1c0' : '#a7f0d3' }}>
+            <span key={c.id} className="num rounded-md border px-2 py-1 text-[12px]" style={{ borderColor: s.cycle.includes(c.id) ? tint('var(--fault)', 67) : c.owner === null ? 'var(--line-strong)' : tint('var(--ok)', 40), color: s.cycle.includes(c.id) ? 'var(--fault)' : c.owner === null ? 'var(--ink-2)' : 'var(--ok)' }}>
               {c.id}: {c.owner === null ? 'free' : `P${c.owner}`}
             </span>
           ))}
@@ -192,7 +156,7 @@ export function PhilPanel({ frame, params, setParams, presentation }: PanelProps
       </Section>
       {s.deadlock && (
         <Section title="Deadlock cycle">
-          <p className="num text-[12px] leading-relaxed text-[#ffd0d8]">{[...s.cycle, s.cycle[0]].join(' → ')}</p>
+          <p className="num text-[12px] leading-relaxed text-fault">{[...s.cycle, s.cycle[0]].join(' → ')}</p>
         </Section>
       )}
     </>
