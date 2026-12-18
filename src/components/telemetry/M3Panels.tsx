@@ -1,3 +1,4 @@
+import { tint } from '@/theme';
 import { useEffect, useState } from 'react';
 import { Chips, Matrix, MatrixEditor, Row, type EditorProps, type PanelProps } from './common';
 import { Icon, NumInput, Section } from '../ui';
@@ -6,9 +7,8 @@ import type { DetectionParams, DetectionState } from '@/engine/detection';
 import type { BankerParams, BankerState } from '@/engine/banker';
 import { vecStr } from '@/engine/types';
 import { useLab } from '@/store/lab';
-import { C } from '@/theme';
 
-const resolveTone = (t: string | undefined) => (t === 'fault' ? C.fault : t === 'ok' ? C.ok : t === 'wait' ? C.wait : C.run);
+const resolveTone = (t: string | undefined) => (t === 'fault' ? 'var(--fault)' : t === 'ok' ? 'var(--ok)' : t === 'wait' ? 'var(--wait)' : 'var(--run)');
 
 /* ------------------------------ RAG ------------------------------ */
 export function RagPanel({ frame }: PanelProps<RagState, RagParams>) {
@@ -20,10 +20,10 @@ export function RagPanel({ frame }: PanelProps<RagState, RagParams>) {
     <>
       <Section title="Graph status">
         <div className="flex items-center gap-3">
-          <span className="num rounded-md border px-2.5 py-1 text-[13px] font-semibold" style={{ borderColor: `${resolveTone(tone)}88`, color: resolveTone(tone), background: `${resolveTone(tone)}14` }}>{label}</span>
+          <span className="num rounded-md border px-2.5 py-1 text-[13px] font-semibold" style={{ borderColor: tint(resolveTone(tone), 53), color: resolveTone(tone), background: tint(resolveTone(tone), 8) }}>{label}</span>
           <span className="num text-[11.5px] text-ink-3">op {s.opIndex}: {s.opText}</span>
         </div>
-        <p className="num mt-2 break-words text-[12px] leading-relaxed" style={{ color: s.status === 'deadlock' ? '#ffd0d8' : '#aab1c0' }}>{path}</p>
+        <p className="num mt-2 break-words text-[12px] leading-relaxed" style={{ color: s.status === 'deadlock' ? 'var(--fault)' : 'var(--ink-2)' }}>{path}</p>
       </Section>
       <Section title="Allocation | Request matrices">
         <div className="grid grid-cols-2 gap-3">
@@ -36,7 +36,7 @@ export function RagPanel({ frame }: PanelProps<RagState, RagParams>) {
         <div className="flex flex-wrap gap-1.5">
           {s.edges.length === 0 && <span className="text-[12px] text-ink-3">no edges yet</span>}
           {s.edges.map((e) => (
-            <span key={e.id} className="num rounded-md border px-1.5 py-0.5 text-[11.5px]" style={{ borderColor: s.cycleEdges.includes(e.id) ? `${C.fault}aa` : e.kind === 'alloc' ? `${C.ok}66` : `${C.wait}66`, color: s.cycleEdges.includes(e.id) ? '#ffd0d8' : e.kind === 'alloc' ? '#a7f0d3' : '#fcd9a0' }}>
+            <span key={e.id} className="num rounded-md border px-1.5 py-0.5 text-[11.5px]" style={{ borderColor: s.cycleEdges.includes(e.id) ? tint('var(--fault)', 67) : e.kind === 'alloc' ? tint('var(--ok)', 40) : tint('var(--wait)', 40), color: s.cycleEdges.includes(e.id) ? 'var(--fault)' : e.kind === 'alloc' ? 'var(--ok)' : 'var(--wait)' }}>
               {e.from} → {e.to}
             </span>
           ))}
@@ -71,9 +71,9 @@ export function RagEditor({ params, setParams }: EditorProps<RagParams>) {
         <div className="mb-1 text-[11.5px] font-medium text-ink-2">Processes</div>
         <div className="flex flex-wrap gap-1.5">
           {params.processes.map((x) => (
-            <span key={x} className="num inline-flex items-center gap-1 rounded-md border border-line bg-white/[0.03] py-0.5 pl-2 pr-0.5 text-[12px]">
+            <span key={x} className="num inline-flex items-center gap-1 rounded-md border border-line bg-sunken py-0.5 pl-2 pr-0.5 text-[12px]">
               {x}
-              <button className="grid h-6 w-6 place-items-center rounded text-ink-3 hover:bg-white/10 hover:text-ink" aria-label={`Remove process ${x}`} onClick={() => setParams({ processes: params.processes.filter((y) => y !== x), ops: params.ops.filter((o) => o.p !== x) })}><Icon name="close" size={12} /></button>
+              <button className="grid h-6 w-6 place-items-center rounded text-ink-3 hover:bg-hover hover:text-ink" aria-label={`Remove process ${x}`} onClick={() => setParams({ processes: params.processes.filter((y) => y !== x), ops: params.ops.filter((o) => o.p !== x) })}><Icon name="close" size={12} /></button>
             </span>
           ))}
           <button className="btn !h-7" onClick={addProc} disabled={params.processes.length >= 8}><Icon name="plus" size={13} /> Process</button>
@@ -105,9 +105,9 @@ export function RagEditor({ params, setParams }: EditorProps<RagParams>) {
         </div>
         <ol className="grid max-h-44 gap-1 overflow-auto sm:grid-cols-2">
           {params.ops.map((o, i) => (
-            <li key={i} className="num flex items-center justify-between gap-2 rounded-md border border-line bg-white/[0.02] px-2 py-1 text-[12px]">
+            <li key={i} className="num flex items-center justify-between gap-2 rounded-md border border-line bg-sunken px-2 py-1 text-[12px]">
               <span><span className="text-ink-3">{i + 1}.</span> {o.op === 'alloc' ? `${o.r} → ${o.p} (allocate)` : o.op === 'request' ? `${o.p} → ${o.r} (request)` : `${o.p} releases ${o.r}`}</span>
-              <button className="grid h-6 w-6 place-items-center rounded text-ink-3 hover:bg-white/10 hover:text-ink" aria-label={`Remove edge ${i + 1}`} onClick={() => setParams({ ops: params.ops.filter((_, k) => k !== i) })}><Icon name="close" size={12} /></button>
+              <button className="grid h-6 w-6 place-items-center rounded text-ink-3 hover:bg-hover hover:text-ink" aria-label={`Remove edge ${i + 1}`} onClick={() => setParams({ ops: params.ops.filter((_, k) => k !== i) })}><Icon name="close" size={12} /></button>
             </li>
           ))}
         </ol>
@@ -133,11 +133,11 @@ export function DetectionPanel({ frame }: PanelProps<DetectionState, DetectionPa
       <Section title="Work vector and Finish flags">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[12px] text-ink-3">Work</span>
-          <span className="num rounded-md border border-run/50 bg-run/10 px-2 py-0.5 text-[14px] text-[#cdeefd]">{vecStr(s.work)}</span>
+          <span className="num rounded-md border border-ready/40 bg-ready/10 px-2 py-0.5 text-[14px] text-ink">{vecStr(s.work)}</span>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {s.processes.map((p, i) => (
-            <span key={p} className="num rounded-md border px-2 py-0.5 text-[12px]" style={{ borderColor: s.finish[i] ? `${C.ok}77` : s.deadlocked.includes(p) ? `${C.fault}aa` : 'rgba(255,255,255,0.1)', color: s.finish[i] ? '#a7f0d3' : s.deadlocked.includes(p) ? '#ffd0d8' : '#aab1c0' }}>
+            <span key={p} className="num rounded-md border px-2 py-0.5 text-[12px]" style={{ borderColor: s.finish[i] ? tint('var(--ok)', 47) : s.deadlocked.includes(p) ? tint('var(--fault)', 67) : 'var(--line-strong)', color: s.finish[i] ? 'var(--ok)' : s.deadlocked.includes(p) ? 'var(--fault)' : 'var(--ink-2)' }}>
               {p}: {s.finish[i] ? 'true' : 'false'}
             </span>
           ))}
@@ -145,8 +145,8 @@ export function DetectionPanel({ frame }: PanelProps<DetectionState, DetectionPa
       </Section>
       <Section title="Result">
         {s.done ? (
-          s.deadlocked.length ? <p className="text-[13px] text-[#ffd0d8]">Deadlocked processes: <b className="num">{s.deadlocked.join(', ')}</b></p>
-            : <p className="text-[13px] text-[#a7f0d3]">No deadlock. Order found: <b className="num">&lt;{s.order.join(', ')}&gt;</b></p>
+          s.deadlocked.length ? <p className="text-[13px] text-fault">Deadlocked processes: <b className="num">{s.deadlocked.join(', ')}</b></p>
+            : <p className="text-[13px] text-ok">No deadlock. Order found: <b className="num">&lt;{s.order.join(', ')}&gt;</b></p>
         ) : <p className="text-[12.5px] text-ink-3">Order so far: <span className="num text-ink-2">{s.order.length ? `<${s.order.join(', ')}>` : '-'}</span></p>}
       </Section>
     </>
@@ -208,7 +208,7 @@ export function DetectionEditor({ params, setParams }: EditorProps<DetectionPara
 }
 
 /* ----------------------------- banker ----------------------------- */
-function RequestPanel({ params, setParams }: { params: BankerParams; setParams: PanelProps['setParams'] }) {
+export function RequestPanel({ params, setParams }: { params: BankerParams; setParams: PanelProps['setParams'] }) {
   const [pid, setPid] = useState(params.request?.pid ?? params.processes[0] ?? 'P0');
   const [vec, setVec] = useState<number[]>(params.request?.vec ?? params.resources.map(() => 0));
   useEffect(() => {
@@ -236,14 +236,14 @@ function RequestPanel({ params, setParams }: { params: BankerParams; setParams: 
             <NumInput label={`Request ${r}`} value={vec[j] ?? 0} min={0} max={20} width={54} onChange={(v) => setVec(vec.map((x, k) => (k === j ? v : x)))} />
           </label>
         ))}
-        <button className="btn !border-run/50 !bg-run/15 !text-[#cdeefd] hover:!bg-run/25" onClick={submit}><Icon name="play" size={13} /> Simulate Request({vec.join(', ')})</button>
+        <button className="btn btn-primary" onClick={submit}><Icon name="play" size={13} /> Simulate Request({vec.join(', ')})</button>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-ink-3">Runs: request ≤ Need? → request ≤ Available? → pretend-allocate → safety algorithm → grant or roll back.</p>
     </Section>
   );
 }
 
-export function BankerPanel({ frame, params, setParams, presentation }: PanelProps<BankerState, BankerParams>) {
+export function BankerPanel({ frame }: PanelProps<BankerState, BankerParams>) {
   const s = frame.state;
   const cur = s.current;
   const rr = s.requestRow;
@@ -252,9 +252,8 @@ export function BankerPanel({ frame, params, setParams, presentation }: PanelPro
   const rowTone = (i: number) => (cur === i ? (s.currentOk ? 'ok' : 'wait') : rr === i && s.request ? 'wait' : undefined) as 'ok' | 'wait' | undefined;
   return (
     <>
-      {!presentation && <RequestPanel params={params} setParams={setParams} />}
       {verdictTone && (
-        <div className="num shrink-0 rounded-lg border px-3 py-2 text-[13px] font-semibold" style={{ borderColor: `${resolveTone(verdictTone)}88`, color: resolveTone(verdictTone), background: `${resolveTone(verdictTone)}12` }}>
+        <div className="num shrink-0 rounded-lg border px-3 py-2 text-[13px] font-semibold" style={{ borderColor: tint(resolveTone(verdictTone), 53), color: resolveTone(verdictTone), background: tint(resolveTone(verdictTone), 7) }}>
           {vlabel[s.verdict!]}{s.safeSeq.length === s.processes.length ? `  ·  <${s.safeSeq.join(', ')}>` : ''}
         </div>
       )}
@@ -265,21 +264,21 @@ export function BankerPanel({ frame, params, setParams, presentation }: PanelPro
           <Matrix caption="Need = Max − Alloc" cols={s.resources} rows={s.processes.map((p, i) => ({ label: p, cells: s.need[i]!, active: cur === i, tone: rowTone(i), dim: s.finish[i] && cur !== i }))} />
         </div>
         <div className="mt-2 space-y-0.5">
-          <Row label="Available"><span className="num rounded-md border border-ok/40 bg-ok/10 px-2 py-0.5 text-[13px] text-[#a7f0d3]">{vecStr(s.available)}</span></Row>
-          {s.request && <Row label={`Request(${s.request.pid})`}><span className="num rounded-md border border-wait/40 bg-wait/10 px-2 py-0.5 text-[13px] text-[#fcd9a0]">{vecStr(s.request.vec)}</span></Row>}
+          <Row label="Available"><span className="num rounded-md border border-ok/40 bg-ok/10 px-2 py-0.5 text-[13px] text-ok">{vecStr(s.available)}</span></Row>
+          {s.request && <Row label={`Request(${s.request.pid})`}><span className="num rounded-md border border-wait/40 bg-wait/10 px-2 py-0.5 text-[13px] text-wait">{vecStr(s.request.vec)}</span></Row>}
           {s.request && (
             <Row label="Checks"><span className="num text-[12px]">
-              <span style={{ color: s.checks[0] === null ? '#7b8394' : s.checks[0] ? C.ok : C.fault }}>Req ≤ Need {s.checks[0] === null ? '·' : s.checks[0] ? '✓' : '✗'}</span>{'  '}
-              <span style={{ color: s.checks[1] === null ? '#7b8394' : s.checks[1] ? C.ok : C.fault }}>Req ≤ Avail {s.checks[1] === null ? '·' : s.checks[1] ? '✓' : '✗'}</span>
+              <span style={{ color: s.checks[0] === null ? 'var(--ink-3)' : s.checks[0] ? 'var(--ok)' : 'var(--fault)' }}>Req ≤ Need {s.checks[0] === null ? '·' : s.checks[0] ? '✓' : '✗'}</span>{'  '}
+              <span style={{ color: s.checks[1] === null ? 'var(--ink-3)' : s.checks[1] ? 'var(--ok)' : 'var(--fault)' }}>Req ≤ Avail {s.checks[1] === null ? '·' : s.checks[1] ? '✓' : '✗'}</span>
             </span></Row>
           )}
         </div>
       </Section>
       <Section title="Safety algorithm: Work and Finish">
-        <Row label="Work"><span className="num rounded-md border border-run/50 bg-run/10 px-2 py-0.5 text-[13px] text-[#cdeefd]">{s.phase === 'safety' || s.phase === 'verdict' ? vecStr(s.work) : '-'}</span></Row>
+        <Row label="Work"><span className="num rounded-md border border-ready/40 bg-ready/10 px-2 py-0.5 text-[13px] text-ink">{s.phase === 'safety' || s.phase === 'verdict' ? vecStr(s.work) : '-'}</span></Row>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {s.processes.map((p, i) => (
-            <span key={p} className="num rounded-md border px-2 py-0.5 text-[12px]" style={{ borderColor: s.finish[i] ? `${C.ok}77` : cur === i ? `${C.run}aa` : 'rgba(255,255,255,0.1)', color: s.finish[i] ? '#a7f0d3' : '#aab1c0' }}>
+            <span key={p} className="num rounded-md border px-2 py-0.5 text-[12px]" style={{ borderColor: s.finish[i] ? tint('var(--ok)', 47) : cur === i ? tint('var(--run)', 67) : 'var(--line-strong)', color: s.finish[i] ? 'var(--ok)' : 'var(--ink-2)' }}>
               {p}: {s.finish[i] ? 'T' : 'F'}
             </span>
           ))}

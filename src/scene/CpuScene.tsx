@@ -4,9 +4,7 @@ import { Conduit, Core, GlassBox, M, Rail, Slab, Tag } from './kit';
 import type { SceneDef, SceneProps } from './types';
 
 const SIDES = [8, 6, 5, 4, 7, 3, 9, 10];
-const stateColor: Record<ProcState, string> = {
-  new: C.dim, ready: C.ok, running: C.run, waiting: C.wait, done: '#56627a',
-};
+const stateColor = (s: ProcState): string => ({ new: C.dim!, ready: C.ready!, running: C.run!, waiting: C.wait!, done: M.anodizedDark })[s];
 const stateTone: Record<ProcState, 'run' | 'wait' | 'ok' | undefined> = {
   new: undefined, ready: 'ok', running: 'run', waiting: 'wait', done: undefined,
 };
@@ -46,11 +44,11 @@ function CpuScene({ frame, frames, index }: SceneProps<CpuState>) {
   return (
     <group>
       <Slab position={[-9.4, 0, 0]} size={[2.1, Math.max(4.4, total * 1.3)]} label="Arrival" />
-      <Slab position={[-5.3, 0, 0]} size={[6.6, 1.5]} label="Ready queue" tone="ok" />
+      <Slab position={[-5.3, 0, 0]} size={[6.6, 1.5]} label="Ready queue" />
       <Rail from={[-8.2, 0.1, 0.55]} to={[-1.9, 0.1, 0.55]} />
       <Rail from={[-8.2, 0.1, -0.55]} to={[-1.9, 0.1, -0.55]} />
       <Slab position={[CPU_X, 0, 0]} size={[3.3, 3.3]} edge={running ? C.run : undefined} label="CPU" tone={running ? 'run' : undefined} />
-      <GlassBox position={[CPU_X, 0.08, 0]} size={[2.9, 1.5, 2.9]} tone={running ? C.run : M.hairline} frost={0.16} />
+      <GlassBox position={[CPU_X, 0.08, 0]} size={[2.9, 1.5, 2.9]} tone={running ? C.run : M.hairline} />
       <Slab position={[CPU_X, 0, -4.6]} size={[4.6, 1.7]} edge={s.ioQueue.length ? C.wait : undefined} label="I/O wait" tone="wait" labelAt="back" />
       <Slab position={[CPU_X, 0, 4.7]} size={[6.2, 2.8]} label="Terminated" />
       {dispatched && <Conduit from={[-2.0, 0, 0]} to={[CPU_X, 0, 0]} kind="alloc" color={C.run} lift={0.3} arc={0.5} trim={0.2} />}
@@ -61,7 +59,7 @@ function CpuScene({ frame, frames, index }: SceneProps<CpuState>) {
           key={p.id}
           position={pos(p.id)}
           sides={SIDES[i % SIDES.length]}
-          signal={stateColor[p.state]}
+          signal={stateColor(p.state)}
           tone={stateTone[p.state]}
           fraction={p.state === 'done' ? 1 : p.remaining / p.burst}
           ghost={p.state === 'new'}

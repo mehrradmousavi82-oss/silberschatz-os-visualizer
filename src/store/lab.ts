@@ -1,12 +1,12 @@
 import { create } from 'zustand';
-import type { AlgoId, ModuleId, SimulationFrame } from '@/engine/types';
-import { ALGOS, MODULES, defaultParams, firstAlgo } from '@/engine/registry';
+import type { AlgoId, SimulationFrame } from '@/engine/types';
+import { ALGOS, defaultParams } from '@/engine/registry';
 
 export type CameraMode = 'iso' | 'top';
 export type Speed = 0.5 | 1 | 2;
 
 interface LabState {
-  moduleId: ModuleId;
+  /** null means the curriculum home page. */
   algoId: AlgoId | null;
   params: Partial<Record<AlgoId, any>>;
   frames: SimulationFrame[];
@@ -14,16 +14,11 @@ interface LabState {
   playing: boolean;
   speed: Speed;
   camera: CameraMode;
-  presentation: boolean;
-  drawerOpen: boolean;
-  /** The "How it works" slide-over. */
-  primerOpen: boolean;
   presetId: Record<string, string>;
   /** Bumps whenever frames are rebuilt, so scenes can reset transient animation. */
   rev: number;
 
-  selectModule: (m: ModuleId) => void;
-  selectAlgo: (a: AlgoId) => void;
+  openAlgo: (a: AlgoId | null) => void;
   setParams: (patch: any, opts?: { jumpToEnd?: boolean }) => void;
   applyPreset: (id: string) => void;
   step: (d: number) => void;
@@ -32,9 +27,6 @@ interface LabState {
   setPlaying: (p: boolean) => void;
   setSpeed: (s: Speed) => void;
   setCamera: (c: CameraMode) => void;
-  togglePresentation: () => void;
-  setDrawer: (o: boolean) => void;
-  setPrimer: (o: boolean) => void;
 }
 
 const build = (algo: AlgoId, params: unknown): SimulationFrame[] => {
@@ -46,57 +38,38 @@ const build = (algo: AlgoId, params: unknown): SimulationFrame[] => {
   }
 };
 
-const writeHash = (m: ModuleId, a: AlgoId | null) => {
-  const h = a ? `#/${m}/${a}` : `#/${m}`;
-  if (location.hash !== h) history.replaceState(null, '', h);
-};
-
-export function parseHash(): { m: ModuleId; a: AlgoId | null } {
-  const [, m, a] = location.hash.replace('#', '').split('/');
-  const mod = MODULES.find((x) => x.id === m);
-  if (!mod) return { m: 'm1', a: 'fcfs' };
-  if (mod.status === 'stub') return { m: mod.id, a: null };
-  const algo = (mod.algos as string[]).includes(a ?? '') ? (a as AlgoId) : mod.algos[0]!;
-  return { m: mod.id, a: algo };
+/** `#/m3/rag` is a lesson; `#/`, `#/curriculum` and `#/roadmap` are the home page. */
+export function parseHash(): { a: AlgoId | null; section: 'curriculum' | 'roadmap' | null } {
+  const [, first, second] = location.hash.replace('#', '').split('/');
+  if (second && second in ALGOS) return { a: second as AlgoId, section: null };
+  return { a: null, section: first === 'curriculum' || first === 'roadmap' ? first : null };
 }
 
-const init = parseHash();
-const initParams = init.a ? { [init.a]: defaultParams(init.a) } : {};
+export const lessonHref = (a: AlgoId) => `#/${ALGOS[a].module}/${a}`;
 
 export const useLab = create<LabState>((set, get) => ({
-  moduleId: init.m,
-  algoId: init.a,
-  params: initParams,
-  frames: init.a ? build(init.a, initParams[init.a]) : [],
+  algoId: null,
+  params: {},
+  frames: [],
   index: 0,
   playing: false,
   speed: 1,
   camera: 'iso',
-  presentation: false,
-  drawerOpen: false,
-  primerOpen: false,
   presetId: {},
   rev: 0,
 
-  selectModule: (m) => {
-    const mod = MODULES.find((x) => x.id === m)!;
-    if (mod.status === 'stub') {
-      set({ moduleId: m, algoId: null, frames: [], index: 0, playing: false, drawerOpen: false });
-      writeHash(m, null);
+  openAlgo: (a) => {
+    const st = get();
+    if (a === st.algoId) return;
+    if (!a) {
+      set({ algoId: null, frames: [], index: 0, playing: false });
       return;
     }
-    get().selectAlgo(firstAlgo(m)!);
-  },
-
-  selectAlgo: (a) => {
-    const st = get();
     const params = st.params[a] ?? defaultParams(a);
-    const frames = build(a, params);
     set({
-      moduleId: ALGOS[a].module, algoId: a, params: { ...st.params, [a]: params },
-      frames, index: 0, playing: false, rev: st.rev + 1,
+      algoId: a, params: { ...st.params, [a]: params },
+      frames: build(a, params), index: 0, playing: false, camera: 'iso', rev: st.rev + 1,
     });
-    writeHash(ALGOS[a].module, a);
   },
 
   setParams: (patch, opts) => {
@@ -119,11 +92,10 @@ export const useLab = create<LabState>((set, get) => ({
     const preset = ALGOS[st.algoId].presets.find((p) => p.id === id);
     if (!preset) return;
     const params = structuredClone(preset.params);
-    const frames = build(st.algoId, params);
     set({
       params: { ...st.params, [st.algoId]: params },
       presetId: { ...st.presetId, [st.algoId]: id },
-      frames, index: 0, playing: false, rev: st.rev + 1,
+      frames: build(st.algoId, params), index: 0, playing: false, rev: st.rev + 1,
     });
   },
 
@@ -141,9 +113,6 @@ export const useLab = create<LabState>((set, get) => ({
   setPlaying: (p) => set({ playing: p }),
   setSpeed: (speed) => set({ speed }),
   setCamera: (camera) => set({ camera }),
-  togglePresentation: () => set((s) => ({ presentation: !s.presentation, drawerOpen: false })),
-  setDrawer: (drawerOpen) => set({ drawerOpen }),
-  setPrimer: (primerOpen) => set(primerOpen ? { primerOpen, playing: false } : { primerOpen }),
 }));
 
 export const useFrame = () => {

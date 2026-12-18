@@ -33,7 +33,7 @@ function InterlockRing({ nodes }: { nodes: Vec3[] }) {
         <group key={i} rotation={[0, i * seg, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
             <torusGeometry args={[radius, 0.11, 10, 24, seg * 0.82]} />
-            <Anodized signal={C.fault} intensity={0.25} />
+            <Anodized color={C.fault} />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.11, 0]}>
             <torusGeometry args={[radius, 0.028, 6, 24, seg * 0.82]} />
@@ -66,10 +66,10 @@ function Socket({ position, id, instances, used, inCycle }: { position: Vec3; id
       </mesh>
       <mesh position={[0, 0.4, 0]}>
         <sphereGeometry args={[radius * 0.66, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <Glass roughness={0.04} thickness={0.2} />
+        <Glass tint="#ffffff" opacity={0.25} />
       </mesh>
       <Tag position={[0, 0, 0]} offset={[0, 1.6, 0]} tone={inCycle ? 'fault' : used > 0 ? 'ok' : undefined}>
-        {id} <span style={{ color: '#94a3b8' }}>{instances - used} of {instances} free</span>
+        {id} <span className="hud-sub">{instances - used} of {instances} free</span>
       </Tag>
     </group>
   );
@@ -178,8 +178,8 @@ function Rack(p: RackProps) {
   const towerX = (j: number) => 5.6 + j * 1.5;
   return (
     <group>
-      <Slab position={[-1.3, 0, 0]} size={[7.2, n * ROW + 0.9]} label={`Allocation (metal) and ${p.pendingLabel.toLowerCase()} (glass)`} />
-      <Slab position={[7.2, 0, 0]} size={[5.0, 4.6]} edge={C.run} label={`${p.workLabel[0]}${p.workLabel.slice(1).toLowerCase()} vector`} tone="run" />
+      <Slab position={[-1.3, 0, 0]} size={[7.2, n * ROW + 0.9]} label={`Allocation (solid) and ${p.pendingLabel.toLowerCase()} (glass)`} />
+      <Slab position={[7.2, 0, 0]} size={[5.0, 4.6]} edge={C.ready} label={`${p.workLabel[0]}${p.workLabel.slice(1).toLowerCase()} vector`} />
       {p.res.map((r, j) => (
         <Tag key={r} position={[colX(j), 0.12, rowZ(0, n) - 1.05]} ghost>{r}</Tag>
       ))}
@@ -217,9 +217,9 @@ function Rack(p: RackProps) {
       })}
       {Array.from({ length: m }, (_, j) => (
         <group key={j}>
-          <Bar position={[towerX(j), 0.1, 0]} height={(p.work[j] ?? 0) * hs * 2.2} width={0.8} color={C.run} />
-          <Bar position={[towerX(j), 0.1, 0]} height={(p.total[j] ?? 0) * hs * 2.2} width={0.9} color="#7b8394" ghost />
-          <Tag position={[towerX(j), 0.1, 1.6]} tone="run">{p.res[j]} = {p.work[j]}</Tag>
+          <Bar position={[towerX(j), 0.1, 0]} height={(p.work[j] ?? 0) * hs * 2.2} width={0.8} color={C.ready!} />
+          <Bar position={[towerX(j), 0.1, 0]} height={(p.total[j] ?? 0) * hs * 2.2} width={0.9} color={M.steel} ghost />
+          <Tag position={[towerX(j), 0.1, 1.6]}>{p.res[j]} = {p.work[j]}</Tag>
         </group>
       ))}
       <Tag position={[7.2, 0.1, -3.6]} ghost>glass column = total instances</Tag>
@@ -228,7 +228,7 @@ function Rack(p: RackProps) {
           <Move to={[-7.6, 0.2, rowZ(p.requestRow, n)]} lambda={4}>
             <mesh position={[0, 0.2, 0]}>
               <boxGeometry args={[0.9, 0.4, 0.9]} />
-              <Anodized signal={C.wait} intensity={0.45} />
+              <Anodized color={C.wait} />
             </mesh>
             <Tag position={[0, 0.8, 0]} tone="wait">request ({p.requestVec.join(', ')})</Tag>
           </Move>
