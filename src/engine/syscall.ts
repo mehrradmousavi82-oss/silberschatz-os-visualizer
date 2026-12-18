@@ -74,7 +74,7 @@ export function buildSyscallFrames(p: SyscallParams): SimulationFrame<SyscallSta
     narration: string,
     signal: 'run' | 'wait' | 'ok' | 'fault' | 'info',
     transition: SyscallState['transition'] = 'none',
-    focus: [number, number, number] | null = null,
+    _focus: [number, number, number] | null = null,
   ) => {
     fb.push({
       clockTick: tick++,
@@ -92,7 +92,7 @@ export function buildSyscallFrames(p: SyscallParams): SimulationFrame<SyscallSta
         { label: 'Executing', value: actor === 'kernel' ? 'kernel' : `proc ${actor}` },
         { label: 'PC', value: cpu.pc },
       ],
-      highlights: { activeIds: [actor], cameraFocusTarget: focus },
+      highlights: { activeIds: [actor], cameraFocusTarget: null },
     });
     pcbA = { ...pcbA, justSaved: false };
     pcbB = { ...pcbB, justSaved: false };

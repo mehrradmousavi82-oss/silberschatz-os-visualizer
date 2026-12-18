@@ -49,7 +49,7 @@ export function buildDetectionFrames(p: DetectionParams): SimulationFrame<Detect
     clockTick: tick++,
     title: 'Initialise Work and Finish',
     narration: `Work = Available = ${vecStr(work)}. Finish[i] starts as true only for processes that hold no resources (they cannot be part of a deadlock): ${finish.some(Boolean) ? p.processes.filter((_, i) => finish[i]).join(', ') : 'none here'}. The algorithm looks for a process whose outstanding Request can be satisfied with Work; if it exists, we optimistically assume it finishes and reclaims its Allocation.`,
-    signal: 'info', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: [0, 0, 0] },
+    signal: 'info', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: null },
   });
 
   let i = 0;
@@ -64,7 +64,7 @@ export function buildDetectionFrames(p: DetectionParams): SimulationFrame<Detect
         clockTick: tick++, title: `${id}: Request ≤ Work ✓`,
         narration: `Request(${id}) = ${vecStr(p.request[i]!)} ≤ Work = ${vecStr(work)}. ${id} could get everything it is waiting for, so it can run to completion.`,
         signal: 'run', state: snap(i, true), metrics: metrics(),
-        highlights: { activeIds: [id], cameraFocusTarget: [0, 0, 0] },
+        highlights: { activeIds: [id], cameraFocusTarget: null },
       });
       const nw = vecAdd(work, p.allocation[i]!);
       nw.forEach((v, k) => (work[k] = v));
@@ -74,7 +74,7 @@ export function buildDetectionFrames(p: DetectionParams): SimulationFrame<Detect
         clockTick: tick++, title: `${id} finishes: Work += Allocation`,
         narration: `Assume ${id} completes and returns its Allocation ${vecStr(p.allocation[i]!)}. Work becomes ${vecStr(work)}. Finish[${id}] = true.`,
         signal: 'ok', state: snap(i, true), metrics: metrics(),
-        highlights: { activeIds: [id], cameraFocusTarget: [0, 0, 0] },
+        highlights: { activeIds: [id], cameraFocusTarget: null },
       });
       sinceProgress = 0;
     } else {
@@ -82,7 +82,7 @@ export function buildDetectionFrames(p: DetectionParams): SimulationFrame<Detect
         clockTick: tick++, title: `${id}: Request ≤ Work ✗`,
         narration: `Request(${id}) = ${vecStr(p.request[i]!)} is not ≤ Work = ${vecStr(work)}, so ${id} must keep waiting for now. Skip it and look at the next unfinished process.`,
         signal: 'wait', state: snap(i, false), metrics: metrics(),
-        highlights: { activeIds: [id], cameraFocusTarget: [0, 0, 0] },
+        highlights: { activeIds: [id], cameraFocusTarget: null },
       });
       sinceProgress++;
     }
@@ -99,7 +99,7 @@ export function buildDetectionFrames(p: DetectionParams): SimulationFrame<Detect
     signal: dead.length ? 'fault' : 'ok',
     state: snap(null, null, true),
     metrics: [{ label: 'Result', value: dead.length ? 'deadlock' : 'safe', tone: dead.length ? 'fault' : 'ok' }, ...metrics()],
-    highlights: { highlightedCycleIds: dead, activeIds: dead.length ? dead : order, cameraFocusTarget: [0, 0, 0] },
+    highlights: { highlightedCycleIds: dead, activeIds: dead.length ? dead : order, cameraFocusTarget: null },
   });
   return fb.frames;
 }

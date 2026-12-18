@@ -36,6 +36,7 @@
   --fault: #f43f5e;
 }
 
+@layer base {
 *,
 *::before,
 *::after {
@@ -69,6 +70,7 @@ button {
 button:disabled,
 button[aria-disabled='true'] {
   cursor: not-allowed;
+}
 }
 
 :focus-visible {
@@ -190,6 +192,7 @@ button[aria-disabled='true'] {
 .tbl tr[data-tone='run'] td { background: rgba(56, 189, 248, 0.1); color: #cdeefd; }
 .tbl tr[data-dim='true'] td { color: var(--color-ink-3); }
 
+@layer components {
 /* ---------------------------------------------------------------- */
 /*  Controls                                                         */
 /* ---------------------------------------------------------------- */
@@ -263,6 +266,8 @@ button[aria-disabled='true'] {
 }
 .slider:hover::-webkit-slider-thumb { transform: scale(1.12); }
 .slider:active::-webkit-slider-thumb { transform: scale(0.96); }
+
+}
 
 kbd {
   font-family: var(--font-mono);

@@ -78,7 +78,7 @@ export function buildBankerFrames(p: BankerParams): SimulationFrame<BankerState>
         { label: 'Work', value: phase === 'safety' || phase === 'verdict' ? vecStr(work) : '-', tone: 'run' },
         { label: 'State', value: verdict ? verdict.replace('-', ' ') : phase, tone: verdict?.includes('unsafe') || verdict?.includes('denied') ? 'fault' : verdict ? 'ok' : undefined },
       ],
-      highlights: { activeIds, cameraFocusTarget: [0, 0, 0], highlightedCycleIds: verdict === 'unsafe' || verdict === 'denied-unsafe' ? p.processes.filter((_, i) => !finish[i]) : [] },
+      highlights: { activeIds, cameraFocusTarget: null, highlightedCycleIds: verdict === 'unsafe' || verdict === 'denied-unsafe' ? p.processes.filter((_, i) => !finish[i]) : [] },
     });
   };
 

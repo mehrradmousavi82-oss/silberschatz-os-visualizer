@@ -119,7 +119,7 @@ export function buildCpuFrames(p: CpuParams): SimulationFrame<CpuState>[] {
     const avgT = done.length ? done.reduce((s, x) => s + (x.turnaround ?? 0), 0) / done.length : 0;
     return [
       { label: 'Avg waiting', value: fmt(avgW), tone: 'wait' as const },
-      { label: 'Avg turnaround', value: done.length ? fmt(avgT) : '-', tone: 'ok' as const },
+      { label: 'Avg TAT', value: done.length ? fmt(avgT) : '-', tone: 'ok' as const },
       { label: 'CPU util', value: t ? `${fmt((busy / t) * 100, 1)}%` : '0%', tone: 'run' as const },
       { label: 'Done', value: `${done.length}/${procs.length}` },
     ];
@@ -132,7 +132,7 @@ export function buildCpuFrames(p: CpuParams): SimulationFrame<CpuState>[] {
     signal: 'info',
     state: snapshot('init'),
     metrics: metrics(),
-    highlights: { cameraFocusTarget: [0, 0, 0] },
+    highlights: { cameraFocusTarget: null },
   });
 
   const pickNext = (): string | null => {
@@ -294,7 +294,7 @@ export function buildCpuFrames(p: CpuParams): SimulationFrame<CpuState>[] {
       metrics: metrics(),
       highlights: {
         activeIds: running ? [running] : waitingNow.slice(0, 1),
-        cameraFocusTarget: [0, 0, 0],
+        cameraFocusTarget: null,
       },
     });
   }
@@ -309,7 +309,7 @@ export function buildCpuFrames(p: CpuParams): SimulationFrame<CpuState>[] {
     signal: 'ok',
     state: { ...last.state, lastEvent: 'finish' },
     metrics: metrics(),
-    highlights: { cameraFocusTarget: [0, 0, 0] },
+    highlights: { cameraFocusTarget: null },
   });
   return fb.frames;
 }

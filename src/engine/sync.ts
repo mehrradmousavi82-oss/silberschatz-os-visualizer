@@ -81,7 +81,7 @@ export function buildRaceFrames(p: RaceParams): SimulationFrame<RaceState>[] {
     signal: 'info',
     state: snap(null, null),
     metrics: metrics(),
-    highlights: { cameraFocusTarget: [0, 0, 0] },
+    highlights: { cameraFocusTarget: null },
   });
 
   const pattern: (0 | 1)[] = [0, 0, 1, 1, 0, 1];
@@ -173,7 +173,7 @@ export function buildRaceFrames(p: RaceParams): SimulationFrame<RaceState>[] {
       highlights: {
         activeIds: [`T${t}`],
         highlightedCycleIds: lost && signal === 'fault' ? ['counter'] : [],
-        cameraFocusTarget: [0, 0, 0],
+        cameraFocusTarget: null,
       },
     });
   }
@@ -188,7 +188,7 @@ export function buildRaceFrames(p: RaceParams): SimulationFrame<RaceState>[] {
     signal: ok ? 'ok' : 'fault',
     state: snap(null, null, true),
     metrics: metrics(),
-    highlights: { cameraFocusTarget: [0, 0, 0] },
+    highlights: { cameraFocusTarget: null },
   });
   return fb.frames;
 }
@@ -254,7 +254,7 @@ export function buildSemFrames(p: SemParams): SimulationFrame<SemState>[] {
     signal: 'info',
     state: snap(null),
     metrics: metrics(),
-    highlights: { cameraFocusTarget: [0, 0, 0] },
+    highlights: { cameraFocusTarget: null },
   });
 
   let t = 0;
@@ -278,7 +278,7 @@ export function buildSemFrames(p: SemParams): SimulationFrame<SemState>[] {
       } else {
         narr += ' Nobody was waiting, so the signal simply increments the count for a future wait().';
       }
-      fb.push({ clockTick: t, title: `t=${t} · ${lp.id} signal(S)`, narration: narr, signal: sig, state: snap({ pid: lp.id, kind: 'signal' }), metrics: metrics(), highlights: { activeIds: [lp.id], cameraFocusTarget: [0, 0, 0] } });
+      fb.push({ clockTick: t, title: `t=${t} · ${lp.id} signal(S)`, narration: narr, signal: sig, state: snap({ pid: lp.id, kind: 'signal' }), metrics: metrics(), highlights: { activeIds: [lp.id], cameraFocusTarget: null } });
     }
     const arriving = procs.filter((x) => x.state === 'idle' && x.arrival === t);
     for (const ap of arriving) {
@@ -286,11 +286,11 @@ export function buildSemFrames(p: SemParams): SimulationFrame<SemState>[] {
       if (value < 0) {
         ap.state = 'blocked';
         waiters.push(ap.id);
-        fb.push({ clockTick: t, title: `t=${t} · ${ap.id} wait(S) blocks`, narration: `${ap.id} calls wait(S): S.value-- → ${value}. The value is negative, so no instance is free: ${ap.id} is placed in the semaphore's waiting list and block() moves it to the waiting state. It consumes no CPU while asleep (no busy waiting).`, signal: 'wait', state: snap({ pid: ap.id, kind: 'wait' }), metrics: metrics(), highlights: { activeIds: [ap.id], cameraFocusTarget: [0, 0, 0] } });
+        fb.push({ clockTick: t, title: `t=${t} · ${ap.id} wait(S) blocks`, narration: `${ap.id} calls wait(S): S.value-- → ${value}. The value is negative, so no instance is free: ${ap.id} is placed in the semaphore's waiting list and block() moves it to the waiting state. It consumes no CPU while asleep (no busy waiting).`, signal: 'wait', state: snap({ pid: ap.id, kind: 'wait' }), metrics: metrics(), highlights: { activeIds: [ap.id], cameraFocusTarget: null } });
       } else {
         ap.state = 'critical';
         ap.leaves = t + hold;
-        fb.push({ clockTick: t, title: `t=${t} · ${ap.id} wait(S) succeeds`, narration: `${ap.id} calls wait(S): S.value-- → ${value} (still ≥ 0), so an instance was free. ${ap.id} enters its critical section and will call signal(S) at t=${t + hold}.`, signal: 'run', state: snap({ pid: ap.id, kind: 'wait' }), metrics: metrics(), highlights: { activeIds: [ap.id], cameraFocusTarget: [0, 0, 0] } });
+        fb.push({ clockTick: t, title: `t=${t} · ${ap.id} wait(S) succeeds`, narration: `${ap.id} calls wait(S): S.value-- → ${value} (still ≥ 0), so an instance was free. ${ap.id} enters its critical section and will call signal(S) at t=${t + hold}.`, signal: 'run', state: snap({ pid: ap.id, kind: 'wait' }), metrics: metrics(), highlights: { activeIds: [ap.id], cameraFocusTarget: null } });
       }
     }
     t++;
@@ -298,7 +298,7 @@ export function buildSemFrames(p: SemParams): SimulationFrame<SemState>[] {
   fb.push({
     clockTick: t, title: 'All processes completed',
     narration: `S.value is back to its initial ${value}. wait() and signal() are atomic, so the count of free instances never drifted even though ${n} processes competed.`,
-    signal: 'ok', state: snap(null), metrics: metrics(), highlights: { cameraFocusTarget: [0, 0, 0] },
+    signal: 'ok', state: snap(null), metrics: metrics(), highlights: { cameraFocusTarget: null },
   });
   return fb.frames;
 }
@@ -352,7 +352,7 @@ export function buildBufferFrames(p: BufferParams): SimulationFrame<BufferState>
   const slots: (number | null)[] = Array(size).fill(null);
   let inP = 0, outP = 0;
   const sem = { empty: size, full: 0, mutex: 1 };
-  const queues = { empty: [] as string[], full: [] as string[], mutex: [] as string[] };
+  const queues = { empty: [] as ("P" | "C")[], full: [] as ("P" | "C")[], mutex: [] as ("P" | "C")[] };
   const prod: BufThread = { pc: 0, status: 'ready', waitingOn: null };
   const cons: BufThread = { pc: 0, status: 'ready', waitingOn: null };
   let produced = 0, consumed = 0;
@@ -385,7 +385,7 @@ export function buildBufferFrames(p: BufferParams): SimulationFrame<BufferState>
     clockTick: tick++,
     title: `Bounded buffer, n = ${size}`,
     narration: `A producer and a consumer share a circular buffer of ${size} slots. Three semaphores coordinate them: empty = ${size} (free slots), full = 0 (filled slots) and mutex = 1 (exclusive access to the buffer indices). The producer will make ${total} items.`,
-    signal: 'info', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: [0, 0, 0] },
+    signal: 'info', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: null },
   });
 
   const doWait = (name: 'empty' | 'full' | 'mutex', who: 'P' | 'C'): boolean => {
@@ -510,13 +510,13 @@ export function buildBufferFrames(p: BufferParams): SimulationFrame<BufferState>
       signal,
       state: snap({ who, line }, flash),
       metrics: metrics(),
-      highlights: { activeIds: [who === 'P' ? 'producer' : 'consumer'], cameraFocusTarget: [0, 0, 0] },
+      highlights: { activeIds: [who === 'P' ? 'producer' : 'consumer'], cameraFocusTarget: null },
     });
   }
   fb.push({
     clockTick: tick, title: 'All items produced and consumed',
     narration: `${consumed} items passed through the ring buffer in order without loss or duplication. empty + full = ${sem.empty + sem.full} = n at quiescence, which is the invariant the semaphores enforce.`,
-    signal: 'ok', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: [0, 0, 0] },
+    signal: 'ok', state: snap(null, null), metrics: metrics(), highlights: { cameraFocusTarget: null },
   });
   return fb.frames;
 }

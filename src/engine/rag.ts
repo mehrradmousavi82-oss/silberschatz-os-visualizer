@@ -187,7 +187,7 @@ export function buildRagFrames(p: RagParams): SimulationFrame<RagState>[] {
         highlightedCycleIds: a.status === 'deadlock' ? a.cyc!.nodes : [],
         activeEdgeIds: a.status === 'deadlock' ? a.cyc!.edgeIds : [],
         activeIds,
-        cameraFocusTarget: a.status === 'deadlock' ? focusOf(a.cyc!.nodes) : focusOf(activeIds),
+        cameraFocusTarget: a.status === 'deadlock' ? focusOf(a.cyc!.nodes) : null,
       },
     });
   };

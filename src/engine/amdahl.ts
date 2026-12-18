@@ -64,7 +64,7 @@ export function buildAmdahlFrames(p: AmdahlParams): SimulationFrame<AmdahlState>
         { label: 'Efficiency', value: `${fmt((sp / n) * 100, 1)}%`, tone: 'ok' },
         { label: 'Cores', value: String(n) },
       ],
-      highlights: { activeIds: [`core-${n}`], cameraFocusTarget: [0, 0, 0] },
+      highlights: { activeIds: [`core-${n}`], cameraFocusTarget: null },
     });
   });
   return fb.frames;
