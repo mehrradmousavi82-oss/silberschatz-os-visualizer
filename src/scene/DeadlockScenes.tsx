@@ -158,7 +158,7 @@ function Rack(p: RackProps) {
           <Tag position={[towerX(j), 0.1, 1.6]} tone="run">{p.res[j]} = {p.work[j]}</Tag>
         </group>
       ))}
-      <Tag position={[7.2, 0.1, -1.9]} ghost>ghost = total instances</Tag>
+      <Tag position={[7.2, 0.1, -3.6]} ghost>ghost = total instances</Tag>
       {p.requestRow !== null && p.requestRow !== undefined && p.requestVec && (
         <>
           <Move to={[-7.6, 0.2, rowZ(p.requestRow, n)]} lambda={4}>

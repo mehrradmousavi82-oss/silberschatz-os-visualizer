@@ -34,30 +34,68 @@ export const useLabels = create<LabelStore>((set) => ({
 
 export const labelPos = new Map<string, { x: number; y: number; visible: boolean }>();
 
+/** Which label wins when two want the same pixels. */
+function rank(it?: LabelItem): number {
+  if (!it) return -1;
+  if (it.big) return 5;
+  if (it.tone) return { fault: 4, run: 3, wait: 2, ok: 1.5 }[it.tone];
+  return it.ghost ? 0 : 1;
+}
+
+interface Box { l: number; t: number; r: number; b: number }
+const collides = (a: Box, b: Box) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
+
 export function LabelLayer() {
   const items = useLabels((s) => s.items);
   const els = useRef(new Map<string, HTMLDivElement>());
+  const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let raf = 0;
+    // Greedy placement, most important first: a label that would cover another label or a HUD
+    // overlay shifts one row up or down, and is hidden if neither row is free.
     const tick = () => {
-      els.current.forEach((el, id) => {
-        const p = labelPos.get(id);
-        if (!p || !p.visible) {
-          el.style.visibility = 'hidden';
-          return;
-        }
-        el.style.visibility = 'visible';
-        el.style.transform = `translate3d(${Math.round(p.x)}px, ${Math.round(p.y)}px, 0) translate(-50%, -50%)`;
-      });
       raf = requestAnimationFrame(tick);
+      const layer = root.current;
+      if (!layer) return;
+      const base = layer.getBoundingClientRect();
+      const W = base.width;
+      const H = base.height;
+      const scale = Math.max(0.82, Math.min(1, W / 760));
+      const taken: Box[] = Array.from(layer.parentElement?.querySelectorAll('[data-hud-obstacle]') ?? [], (o) => {
+        const r = o.getBoundingClientRect();
+        return { l: r.left - base.left - 2, t: r.top - base.top - 2, r: r.right - base.left + 2, b: r.bottom - base.top + 2 };
+      });
+      const current = useLabels.getState().items;
+      const order = Array.from(els.current).sort((a, b) => rank(current[b[0]]) - rank(current[a[0]]));
+      for (const [id, el] of order) {
+        const p = labelPos.get(id);
+        if (!p || !p.visible || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+          el.style.visibility = 'hidden';
+          continue;
+        }
+        const w = el.offsetWidth * scale;
+        const h = el.offsetHeight * scale;
+        const x = Math.round(Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, p.x)));
+        const boxAt = (y: number): Box => ({ l: x - w / 2, t: y - h / 2, r: x + w / 2, b: y + h / 2 });
+        const y = [p.y, p.y - h - 2, p.y + h + 2]
+          .map(Math.round)
+          .find((cy) => !taken.some((other) => collides(boxAt(cy), other)));
+        if (y === undefined) {
+          el.style.visibility = 'hidden';
+          continue;
+        }
+        taken.push(boxAt(y));
+        el.style.visibility = 'visible';
+        el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
+    <div ref={root} className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
       {Object.entries(items).map(([id, it]) => (
         <div
           key={id}

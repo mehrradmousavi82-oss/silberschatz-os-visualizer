@@ -19,9 +19,9 @@ const FOV = 36;
 const TAN = Math.tan((FOV / 2) * (Math.PI / 180));
 
 /** Distance at which a w x d footprint fits the viewport, leaving room for the dock and HUD. */
-function fitDistance(view: SceneView, aspect: number, mode: CameraMode): number {
+function fitDistance(view: SceneView, aspect: number, mode: CameraMode, narrow: boolean): number {
   const needV = mode === 'top' ? view.d + 3 : view.d * 0.72 + 4.2;
-  const needH = view.w + 2;
+  const needH = view.w + (narrow ? 0.5 : 2);
   return Math.max(needH / 2 / (TAN * aspect), needV / 2 / TAN) * 1.06;
 }
 
@@ -40,7 +40,7 @@ function CameraRig({
     const tgt = new THREE.Vector3(...view.target);
     if (focus) tgt.set(focus[0], view.target[1], focus[2]);
     const zoom = focus ? 0.78 : 1;
-    const dist = fitDistance(view, aspect, mode) * zoom;
+    const dist = fitDistance(view, aspect, mode, size.width < 640) * zoom;
     if (mode === 'top') {
       goal.current.pos.set(tgt.x, tgt.y + dist, tgt.z + 0.0001);
     } else {

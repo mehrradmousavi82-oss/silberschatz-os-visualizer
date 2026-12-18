@@ -20,15 +20,17 @@ export interface EditorProps<P = any> {
 export function MetricStrip({ metrics }: { metrics: { label: string; value: string; tone?: Signal }[] }) {
   if (!metrics.length) return null;
   return (
-    <div className="grid shrink-0 gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, metrics.length)}, minmax(0, 1fr))` }}>
-      {metrics.slice(0, 4).map((m) => (
-        <div key={m.label} className="panel min-w-0 px-2.5 py-1.5">
-          <div className="truncate text-[10.5px] leading-tight text-ink-3">{m.label}</div>
-          <div className="num truncate text-[15px] font-medium leading-tight" style={{ color: m.tone ? signalColor(m.tone) : '#e6e9f0' }} title={m.value}>
-            {m.value}
+    <div className="@container shrink-0">
+      <div className="grid gap-1.5 @max-[310px]:grid-cols-2!" style={{ gridTemplateColumns: `repeat(${Math.min(4, metrics.length)}, minmax(0, 1fr))` }}>
+        {metrics.slice(0, 4).map((m) => (
+          <div key={m.label} className="panel min-w-0 px-2.5 py-1.5">
+            <div className="truncate text-[10.5px] leading-tight text-ink-3">{m.label}</div>
+            <div className="num truncate text-[15px] font-medium leading-tight" style={{ color: m.tone ? signalColor(m.tone) : '#e6e9f0' }} title={m.value}>
+              {m.value}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

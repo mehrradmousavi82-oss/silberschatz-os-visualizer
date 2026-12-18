@@ -113,7 +113,7 @@ export default function App() {
         <TopBar />
         {algoId ? (
           <main className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-rows-1 ${presentation ? 'lg:grid-cols-[minmax(0,2.85fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,7fr)_minmax(340px,3fr)]'}`}>
-            <section aria-label="Interactive 3D stage" className="relative min-h-0 min-w-0 overflow-hidden bg-obsidian">
+            <section aria-label="Interactive 3D stage" className="@container relative min-h-0 min-w-0 overflow-hidden bg-obsidian">
               <StageArea />
               <LabelLayer />
               <StageOverlay />

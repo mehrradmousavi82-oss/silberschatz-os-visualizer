@@ -127,6 +127,7 @@ export function Select({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [shift, setShift] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const listId = useId();
   const cur = options.find((o) => o.value === value);
@@ -138,7 +139,14 @@ export function Select({
     return () => document.removeEventListener('pointerdown', down);
   }, [open]);
 
-  const openMenu = () => { setActive(Math.max(0, options.findIndex((o) => o.value === value))); setOpen(true); };
+  const openMenu = () => {
+    // Slide the menu left when it would leave the window.
+    const left = root.current?.getBoundingClientRect().left ?? 0;
+    const menu = Math.min(menuWidth ?? width, window.innerWidth - 16);
+    setShift(Math.min(0, window.innerWidth - 8 - (left + menu)));
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setOpen(true);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(); }
@@ -154,7 +162,7 @@ export function Select({
   };
 
   return (
-    <div ref={root} className="relative" style={{ width }}>
+    <div ref={root} className="relative min-w-0" style={{ flex: '1 1 120px', maxWidth: width }}>
       <button
         type="button" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={label}
         onClick={() => (open ? setOpen(false) : openMenu())} onKeyDown={onKey}
@@ -170,7 +178,7 @@ export function Select({
         <ul
           id={listId} role="listbox" aria-label={label}
           className={`absolute z-50 mt-1 max-h-[60vh] overflow-auto rounded-[10px] border border-line-strong bg-[#0d0f15] p-1 shadow-[0_18px_50px_rgba(0,0,0,0.6)] ${align === 'right' ? 'right-0' : 'left-0'}`}
-          style={{ minWidth: menuWidth ?? width }}
+          style={{ width: `min(${menuWidth ?? width}px, calc(100vw - 16px))`, marginLeft: align === 'right' ? undefined : shift }}
         >
           {options.map((o, i) => (
             <li
@@ -208,7 +216,7 @@ export function Section({ title, right, children, className = '' }: { title: str
         <h3 className="font-display text-[12px] font-medium tracking-wide text-ink-2">{title}</h3>
         {right}
       </header>
-      <div className="p-2.5">{children}</div>
+      <div className="overflow-x-auto p-2.5">{children}</div>
     </section>
   );
 }

@@ -51,7 +51,7 @@ function CpuScene({ frame }: SceneProps<CpuState>) {
       <Slab position={[CPU_X, 0, -4.6]} size={[4.6, 1.7]} color="#17130c" edge="#5d4414" label="I/O WAIT" tone="wait" labelAt="back" />
       <Slab position={[CPU_X, 0, 4.7]} size={[6.2, 2.8]} color="#0d1115" label="TERMINATED" />
       <Rail from={[-1.0, 0.09, 0]} to={[0.1, 0.09, 0]} color={C.run} />
-      <Tag position={[CPU_X, 0, 0]} offset={[0, 2.35, -1.9]} ghost>t = {frame.clockTick}{s.quantumLeft !== null && running ? ` · quantum ${s.quantumLeft}/${s.quantum}` : ''}</Tag>
+      <Tag position={[CPU_X, 0, 0]} offset={[0, 2.35, 0]} ghost>t = {frame.clockTick}{s.quantumLeft !== null && running ? ` · quantum ${s.quantumLeft}/${s.quantum}` : ''}</Tag>
       {s.procs.map((p, i) => (
         <Core
           key={p.id}
