@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.*
+*.log
+.playwright-cli
+.playwright-mcp
+playwright-report
+test-results
+shots
+.DS_Store
+*.tsbuildinfo
